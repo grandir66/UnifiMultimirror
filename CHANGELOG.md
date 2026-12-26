@@ -5,6 +5,10 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 ## [Non rilasciato]
 
 ### Aggiunto
+- **Motore in Go** (27/12/2026, `motore/`): primo pezzo dell'app con finestra che sostituirà il Python, per avere un
+  programma solo senza `.venv`. Dice «riuscito» solo se la rilettura combacia, espande gli intervalli di porte, ricorda più
+  switch, controlla che la chiave dello switch non sia cambiata e tiene la password nel Portachiavi. Provato con uno switch
+  finto, non ancora su uno vero.
 - **Dialetto Enterprise** (20/11/2026, `dialetti.py`): gli USW Enterprise (USW-Enterprise-8) hanno una CLI di tipo
   Cisco, porte `tw1-8`/`te1-2`, niente `monitor session 1 mode`, e la sessione non compare nella running-config.
   La TUI riconosce il dialetto dalla running-config, legge porte e sessione, manda i comandi giusti (destinazione
