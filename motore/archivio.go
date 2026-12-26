@@ -13,14 +13,22 @@ import (
 	"strings"
 )
 
+// Salvata è una configurazione messa da parte con un nome.
+type Salvata struct {
+	Nome   string `json:"nome"`
+	Mirror Mirror `json:"mirror"`
+	Quando string `json:"quando"`
+}
+
 // Voce è uno switch dell'elenco. La password non sta qui: va nel Portachiavi.
 type Voce struct {
-	Nome      string  `json:"nome"`
-	Indirizzo string  `json:"indirizzo"`
-	Utente    string  `json:"utente"`
-	Impronta  string  `json:"impronta,omitempty"`
-	Mirror    *Mirror `json:"mirror,omitempty"`    // l'ultimo applicato e riletto giusto, per «Riapplica»
-	Applicato string  `json:"applicato,omitempty"` // quando
+	Nome           string    `json:"nome"`
+	Indirizzo      string    `json:"indirizzo"`
+	Utente         string    `json:"utente"`
+	Impronta       string    `json:"impronta,omitempty"`
+	Mirror         *Mirror   `json:"mirror,omitempty"`    // l'ultimo applicato: è quello che «Riapplica» e il controllo automatico rimettono
+	Applicato      string    `json:"applicato,omitempty"` // quando
+	Configurazioni []Salvata `json:"configurazioni,omitempty"`
 }
 
 // Archivio è l'elenco degli switch, in un file dell'utente e mai nella cartella del programma.
@@ -106,4 +114,11 @@ func Password(indirizzo, utente string) (string, error) {
 	}
 	p, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b)))
 	return string(p), err
+}
+
+// TogliPassword la cancella dal Portachiavi; se non c'è non fa niente.
+func TogliPassword(indirizzo, utente string) {
+	if runtime.GOOS == "darwin" {
+		exec.Command("/usr/bin/security", "delete-generic-password", "-s", servizio, "-a", utente+"@"+indirizzo).Run()
+	}
 }

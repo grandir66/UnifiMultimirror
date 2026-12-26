@@ -1,0 +1,179 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><title>UnifiMultimirror</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; form-action 'none'">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}[hidden]{display:none!important}
+body{font:15px Signika,"Helvetica Neue",Arial,sans-serif;color:#14263a;background:#eef3f7;min-width:1100px;overflow:hidden}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;height:34px;border:1.5px solid #14263a;background:#fff;border-radius:6px;padding:0 12px;font-weight:600;white-space:nowrap}
+button:hover:enabled{background:#dceef6}button:disabled{opacity:.45;cursor:default}
+button.pr{background:#14263a;color:#fff;height:42px;font-size:16px}button.pr:hover:enabled{background:#26425f}
+:focus-visible{outline:3px solid #e0a800;outline-offset:1px}
+input:not([type=checkbox]):not([type=radio]),select{height:34px;border:1.5px solid #8796a5;border-radius:5px;padding:0 9px;background:#fff}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:#14263a;margin:0;cursor:pointer;vertical-align:middle}
+#tutto{display:grid;grid-template-columns:240px minmax(0,1fr) 380px;gap:14px;padding:14px;height:100%}
+section{background:#fff;border:1.5px solid #c3d0db;border-radius:8px;min-height:0;overflow:auto;padding:12px 14px}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 8px}small,.m{color:#465b6d;font-size:13.5px}
+.col{display:flex;flex-direction:column;gap:14px;min-height:0;overflow:auto;background:none;border:0;padding:0}.col>section{flex:none;overflow:visible}
+.f{display:flex;gap:8px;align-items:center}.f>.g{flex:1;min-width:0}
+#sinistra{display:flex;flex-direction:column}#elenco{flex:1;overflow:auto;margin:0 -14px 10px;border-top:1px solid #c3d0db}
+.sw{display:block;width:100%;height:auto;text-align:left;border:0;border-bottom:1px solid #c3d0db;border-radius:0;border-left:5px solid transparent;padding:9px 12px;font-weight:400;white-space:normal}
+.sw[aria-current=true]{background:#dceef6;border-left-color:#14263a}.sw b,.sw small,.sw span{display:block}
+#centro{display:flex;flex-direction:column}
+#porte{flex:1;overflow:auto;min-height:0;border:1px solid #c3d0db;border-radius:6px;margin-top:10px}
+table{border-collapse:collapse;width:100%}th{position:sticky;top:0;background:#14263a;color:#fff;text-align:left;font-size:14px;white-space:nowrap}th,td{padding:5px 9px;border-bottom:1px solid #dbe4eb}td{white-space:nowrap}td.d{white-space:normal;min-width:190px}td.t{white-space:normal;max-width:230px}
+.c{text-align:center}tr.src td{background:#dceef6}tr.dst td{background:#14263a;color:#fff}tr.dst .m{color:#fff}tr.giu td{color:#5d6f7f}
+.nota{border:2px solid #14263a;border-radius:7px;padding:9px 12px;margin-top:10px}.nota.male{background:#fff3c4}
+pre{margin:6px 0 10px;padding:9px 11px;background:#eef3f7;border-radius:6px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto}
+.r{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #dbe4eb}.r .g{flex:1;min-width:0;overflow-wrap:anywhere}
+dialog{border:2px solid #14263a;border-radius:10px;padding:20px 22px;width:520px;max-width:92vw;color:inherit}dialog.largo{width:820px}dialog::backdrop{background:rgba(20,38,58,.5)}
+dialog label.x{display:grid;grid-template-columns:100px 1fr;align-items:center;margin-top:9px}dialog .f{margin-top:16px;justify-content:flex-end}
+#lavoro{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#14263a;color:#fff;border-radius:8px;padding:11px 20px;font-weight:600}
+.vuoto{margin:auto;text-align:center;max-width:440px;line-height:1.5}
+</style></head><body>
+<div id="tutto">
+<section id="sinistra" aria-label="Switch"><h2>Switch</h2><div id="elenco"></div>
+<div style="display:grid;gap:8px"><button id="b-aggiungi">+ Aggiungi switch</button><div class="f"><button class="g" id="b-esporta">Esporta</button><button class="g" id="b-importa">Importa</button></div><small id="ver"></small></div><input type="file" id="file" accept=".json" hidden></section>
+<section id="centro"></section>
+<div class="col" id="destra"></div>
+</div>
+<div id="lavoro" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<script>
+"use strict"
+const G=new URLSearchParams(location.search).get("g"),$=s=>document.querySelector(s)
+let elenco=[],mac=false,scelto=null,occupato=false
+const visti={} // indirizzo -> {stato,differenze,quando,errore}
+let sel={destinazione:"",sorgenti:new Set()},cerca="",esito=null
+
+// e("div.classe",{proprietà},figli…): il testo passa sempre da textContent, mai da HTML
+function e(t,p,...f){const[n,...c]=t.split("."),x=document.createElement(n);if(c.length)x.className=c.join(" ")
+ for(const k in p||{}){if(k.startsWith("on"))x[k]=p[k];else if(k in x&&k!="list")x[k]=p[k];else x.setAttribute(k,p[k])}
+ x.append(...f.flat().filter(y=>y!=null&&y!==false));return x}
+async function api(cosa,q){const r=await fetch("/api/"+cosa,{method:"POST",headers:{"X-Gettone":G},body:JSON.stringify(q||{})})
+ const x=await r.json();if(!r.ok){const er=new Error(x.errore);er.codice=x.codice;throw er}return x}
+async function lavora(testo,f){if(occupato)return;occupato=true;$("#lavoro").textContent=testo;$("#lavoro").hidden=false;document.querySelectorAll("#tutto button,#tutto input,#tutto select").forEach(b=>b.disabled=true)
+ try{return await f()}finally{occupato=false;$("#lavoro").hidden=true;disegna()}}
+const quando=s=>{const d=new Date(s);return isNaN(d)?"":d.toLocaleString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}
+const nPorte=n=>n==1?"1 porta":n+" porte"
+const riassunto=m=>nPorte(m.sorgenti.length)+" verso "+m.destinazione
+const uguali=(a,b)=>a.destinazione==b.destinazione&&a.sorgenti.length==b.sorgenti.length&&a.sorgenti.every(x=>b.sorgenti.includes(x))
+const voce=()=>elenco.find(x=>x.indirizzo==scelto)
+const voluto=()=>({destinazione:sel.destinazione,sorgenti:ordine().filter(p=>sel.sorgenti.has(p))})
+const ordine=()=>{const s=visti[scelto]?.stato;return s?[...s.porte,...(s.gruppi||[])].map(p=>p.id):[]}
+
+function condizione(v){const x=visti[v.indirizzo],c=v.automatico.controlli?.[0]
+ if(v.automatico.minuti&&c?.esito=="errore"&&!(x?.quando>new Date(c.quando)))return["✕","Controllo fallito, "+quando(c.quando)]
+ if(x?.errore)return["✕","Non risponde"]
+ if(x?.stato){const s=x.stato.sessione
+  if(!v.mirror)return s.attiva?["●","Mirror attivo"]:["○","Nessun mirror"]
+  if(!x.differenze?.length)return["●","Mirror attivo"]
+  return s.destinazione||s.sorgenti?.length?["▲","Mirror diverso"]:["▲","Mirror caduto"]}
+ if(v.automatico.minuti&&c)return c.esito=="errore"?["✕","Controllo fallito"]:["●","A posto, "+quando(c.quando)]
+ return["◌","Non letto"]}
+
+async function ricarica(){const x=await api("elenco");elenco=x.switch;mac=x.mac;$("#ver").textContent="Versione "+x.versione;if(!voce())scelto=null
+ // un controllo automatico più recente della lettura ha riletto lo switch: vale quello
+ for(const v of elenco){const c=v.automatico.controlli?.[0],y=visti[v.indirizzo];if(!c||!v.mirror||!y?.stato||!(new Date(c.quando)>y.quando)||c.esito=="errore")continue
+  y.differenze=[];y.stato.sessione={...v.mirror,attiva:true};y.quando=new Date(c.quando)}}
+
+function prendi(m){sel={destinazione:m?.destinazione||"",sorgenti:new Set(m?.sorgenti||[])}}
+function accogli(ind,r){visti[ind]={stato:r.stato,differenze:r.differenze,quando:new Date()}
+ const s=r.stato.sessione,v=elenco.find(x=>x.indirizzo==ind);prendi(s.destinazione?s:v?.mirror);if(r.avviso)dialogo("Attenzione",[e("p",{},r.avviso)])}
+
+async function leggi(ind,extra){esito=null
+ try{await lavora("Leggo lo switch…",async()=>{const r=await api("leggi",{indirizzo:ind,...extra});await ricarica();accogli(ind,r)});return true}
+ catch(er){if(guasto(er,ind,x=>leggi(ind,{...extra,...x})))return
+  visti[ind]={errore:er.message};disegna()}}
+
+// guasto apre la finestra giusta quando serve la password o la chiave è cambiata
+function guasto(er,ind,riprova){
+ if(er.codice=="password"){chiediPassword(ind,er.message,riprova);return true}
+ if(er.codice=="chiave"){dialogo("La chiave dello switch è cambiata",[e("p",{},"A "+ind+" risponde un apparato con una chiave diversa da quella vista la prima volta. È normale dopo una sostituzione o un ripristino di fabbrica. Se non è successo, non continuare: la password andrebbe a un apparato sconosciuto.")],
+  [["Accetta la nuova chiave",()=>riprova({nuova_chiave:true})]]);return true}
+ return false}
+
+function dialogo(titolo,corpo,azioni,largo){const d=$("#dlg");d.className=largo?"largo":"";d.replaceChildren(e("h2",{},titolo),...corpo,
+ e("div.f",{},e("button",{onclick:()=>d.close()},azioni?"Annulla":"Chiudi"),(azioni||[]).map(([t,f],i)=>e(i==azioni.length-1?"button.pr":"button",{onclick:async()=>{if(await f()!==false)d.close()}},t))));if(!d.open)d.showModal()}
+const campo=(t,p)=>{const i=e("input",p);return[e("label.x",{},t,i),i]}
+const invio=(i,f)=>i.onkeydown=x=>{if(x.key=="Enter"){x.preventDefault();$("#dlg .pr").click()}}
+
+function chiediPassword(ind,motivo,riprova){const[l,i]=campo("Password",{type:"password",autocomplete:"off"}),s=e("input",{type:"checkbox",checked:mac})
+ invio(i);dialogo("Password di "+(elenco.find(x=>x.indirizzo==ind)?.nome||ind),[e("p",{},motivo[0].toUpperCase()+motivo.slice(1)+"."),l,mac&&e("p",{},e("label",{},s," Salva nel Portachiavi"))].filter(Boolean),
+ [["Collega",()=>{if(!i.value){i.focus();return false}setTimeout(()=>riprova({password:i.value,salva:mac&&s.checked}))}]]);i.focus()}
+
+function aggiungi(v){const[l1,nome]=campo("Nome",{value:v?.nome||"",placeholder:"se vuoto, quello dello switch"}),[l2,ind]=campo("Indirizzo",{value:v?.indirizzo||"",disabled:!!v}),[l3,ut]=campo("Utente",{value:v?.utente||"admin"}),
+ [l4,pw]=campo("Password",{type:"password",autocomplete:"off",placeholder:v?.password_salvata?"già salvata":""}),s=e("input",{type:"checkbox",checked:mac}),er=e("p",{role:"alert"});[nome,ind,ut,pw].forEach(x=>invio(x))
+ const prova=async extra=>{er.textContent="Mi collego e leggo le porte…";const b=[...$("#dlg").querySelectorAll("button")];b.forEach(x=>x.disabled=true)
+  try{const i=ind.value.trim(),r=await api("aggiungi",{nome:nome.value,indirizzo:i,utente:ut.value,password:pw.value,salva:mac&&s.checked,...extra});await ricarica();scelto=i;esito=null;accogli(i,r);disegna()}
+  catch(x){b.forEach(y=>y.disabled=false);if(x.codice=="chiave"){guasto(x,ind.value,y=>{aggiungi(v);return prova(y)});return false}er.textContent=x.message;return false}}
+ dialogo(v?"Modifica switch":"Aggiungi switch",[l1,l2,l3,l4,mac?e("p",{},e("label",{},s," Salva la password nel Portachiavi")):e("small",{},"Su questo computer la password si scrive ogni volta."),er],[["Collega",()=>prova()]]);(v?nome:ind).focus()}
+
+async function applica(m){esito=null;const ind=scelto
+ const fai=async extra=>{try{await lavora("Scrivo sullo switch e rileggo…",async()=>{const r=await api("applica",{indirizzo:ind,mirror:m,...extra});await ricarica()
+   visti[ind]={stato:r.stato,differenze:r.ok?[]:r.problemi,quando:new Date()};esito={ok:r.ok,righe:r.ok?["Riletto dallo switch: "+riassunto(m)]:[...(r.problemi||[]),...(r.rifiutati||[]).map(x=>"Comando rifiutato: "+x)]};if(r.ok)prendi(m)})}
+  catch(er){if(guasto(er,ind,fai))return;esito={ok:false,righe:[er.message]};disegna()}};await fai()}
+
+async function semplice(cosa,q,testo){try{return await lavora(testo||"Salvo…",async()=>{const r=await api(cosa,{indirizzo:scelto,...q});await ricarica();return r??true})}catch(er){dialogo("Non riuscito",[e("p",{},er.message)])}}
+
+function disegna(){
+ $("#elenco").replaceChildren(...elenco.map(v=>{const[s,t]=condizione(v);return e("button.sw",{"aria-current":String(v.indirizzo==scelto),onclick:()=>{if(occupato)return;scelto=v.indirizzo;esito=null;cerca="";const x=visti[scelto];if(x?.stato){prendi(x.stato.sessione.destinazione?x.stato.sessione:v.mirror);disegna()}else leggi(scelto)}},e("b",{},v.nome),e("small",{},v.indirizzo),e("span",{},s+" "+t))}))
+ for(const b of["#b-aggiungi","#b-esporta","#b-importa"])$(b).disabled=occupato||b=="#b-esporta"&&!elenco.length
+ $("#file").disabled=false;centro();destra()}
+
+function centro(){const c=$("#centro"),v=voce(),x=visti[scelto],alto=$("#porte")?.scrollTop||0
+ if(!v){c.replaceChildren(e("div.vuoto",{},e("h1",{},elenco.length?"Scegli uno switch":"Nessuno switch in elenco"),e("p",{},elenco.length?"Quando lo scegli, il programma si collega e ne legge le porte. Non scrive niente finché non premi «Applica allo switch».":"Aggiungi il primo: servono l'indirizzo e la password SSH degli apparati.")));return}
+ const testa=e("div.f",{},e("div.g",{},e("h1",{},v.nome),e("small",{},[x?.stato?.nome!=v.nome&&x?.stato?.nome,v.indirizzo,x?.stato?.modello,x?.stato?.firmware&&"firmware "+x.stato.firmware,x?.quando&&"letto alle "+x.quando.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})].filter(Boolean).join(" · "))),
+  e("button",{onclick:()=>leggi(scelto)},"Rileggi"),e("button",{onclick:()=>aggiungi(v)},"Modifica"),e("button",{onclick:()=>dialogo("Togliere "+v.nome+" dall'elenco?",[e("p",{},"Si cancellano anche le configurazioni salvate, la password e il controllo automatico di questo switch. Sullo switch non cambia niente.")],[["Togli",async()=>{delete visti[scelto];await semplice("togli",{})}]])},"Togli"))
+ if(!x?.stato){c.replaceChildren(testa,x?.errore?e("div.nota.male",{role:"alert"},e("b",{},"Non riesco a leggere lo switch"),e("div",{},x.errore)):e("p.m",{},"Non ancora letto."));return}
+ const s=x.stato,caduto=!(s.sessione.destinazione||s.sessione.sorgenti?.length)
+ const nota=v.mirror&&x.differenze?.length?e("div.nota.male.f",{},e("div.g",{},e("b",{},caduto?"▲ Sullo switch non c'è più il mirror":"▲ Il mirror sullo switch è diverso dall'ultimo applicato"),e("div",{},caduto?"Ultimo applicato: "+riassunto(v.mirror)+", il "+quando(v.applicato):x.differenze.join("; "))),e("button",{onclick:()=>applica(v.mirror)},"Riapplica")):null
+ const cc=e("input.g",{type:"search",value:cerca,placeholder:"Cerca porta o descrizione","aria-label":"Cerca porta o descrizione",oninput:()=>{cerca=cc.value;righe()}})
+ const accese=[...s.porte.filter(p=>p.accesa&&!p.gruppo),...(s.gruppi||[]).filter(g=>g.acceso)].map(p=>p.id)
+ const tb=e("tbody"),cambia=()=>{esito=null;righe();destra()}
+ function righe(){const q=cerca.toLowerCase(),tutte=[...s.porte,...(s.gruppi||[]).map(g=>({id:g.id,descrizione:"Gruppo "+g.nome+(g.membri?.length?": "+g.membri.join(", "):", vuoto"),accesa:g.acceso,eGruppo:true}))]
+  tb.replaceChildren(...tutte.filter(p=>(p.id+" "+p.descrizione).toLowerCase().includes(q)).map(p=>{const d=sel.destinazione==p.id,a=sel.sorgenti.has(p.id)
+   return e("tr"+(d?".dst":a?".src":p.accesa?"":".giu"),{},e("td",{},e("b",{},p.id)),e("td.d",{},p.descrizione||""),e("td",{},p.spenta?"✕ Disattivata":p.accesa?"● Accesa":"○ Spenta"),e("td",{},p.velocita||""),e("td",{},p.mezzo||""),e("td",{},p.eGruppo?"":String(p.vlan)),e("td.t",{},p.tagged?.length?intervalli(p.tagged):""),e("td",{},p.gruppo||""),
+    e("td.c",{},d?"":e("input",{type:"checkbox",checked:a,"aria-label":"Copia "+p.id,onchange:x=>{x.target.checked?sel.sorgenti.add(p.id):sel.sorgenti.delete(p.id);cambia()}})),
+    e("td.c",{},p.eGruppo?"":e("input",{type:"radio",name:"riceve",checked:d,"aria-label":"Riceve "+p.id,onchange:()=>{sel.destinazione=p.id;sel.sorgenti.delete(p.id);cambia()}})))}))}
+ righe()
+ c.replaceChildren(...[testa,nota,e("div.f",{style:"margin-top:10px"},cc,e("button",{title:"Le porte di un gruppo si copiano una volta sola, col gruppo",onclick:()=>{sel.sorgenti=new Set(accese.filter(p=>p!=sel.destinazione));cambia()}},"Copia tutte le accese"),e("button",{onclick:()=>{prendi();cambia()}},"Svuota")),
+  e("div",{id:"porte"},e("table",{},e("thead",{},e("tr",{},...["Porta","Descrizione","Stato","Velocità","Collegamento","VLAN","VLAN con etichetta","Gruppo"].map(t=>e("th",{},t)),e("th.c",{},"Copia"),e("th.c",{},"Riceve"))),tb))].filter(Boolean))
+ c.lastChild.scrollTop=alto}
+function intervalli(v){const r=[];for(const n of v){const u=r[r.length-1];u&&u[1]==n-1?u[1]=n:r.push([n,n])}return r.map(([a,b])=>a==b?a:a+"-"+b).join(", ")}
+
+let giro=0
+function destra(){const d=$("#destra"),v=voce(),x=visti[scelto];if(!v){d.replaceChildren();return}
+ const m=voluto(),pronto=x?.stato&&m.destinazione&&m.sorgenti.length,cm=e("pre",{},"…"),qui=++giro
+ const b1=x?.stato&&e("section",{},e("h2",{},pronto?"Da scrivere sullo switch: "+riassunto(m):"Da scrivere sullo switch"),pronto?cm:e("p.m",{},!m.destinazione?"Scegli la porta che riceve la copia.":"Scegli almeno una porta da copiare."),e("button.pr",{style:"width:100%",disabled:!pronto,onclick:()=>applica(m)},"Applica allo switch"),
+  esito&&e("div.nota"+(esito.ok?"":".male"),{role:"alert"},e("b",{},esito.ok?"✓ Mirror attivo":"▲ Non è come richiesto"),...esito.righe.map(r=>e("div",{},r))))
+ if(pronto)api("comandi",{indirizzo:scelto,mirror:m}).then(r=>{if(qui==giro)cm.textContent=r.join("\n")},er=>{if(qui==giro)cm.textContent=er.message})
+ const nome=e("input.g",{placeholder:"Nome, per esempio «Solo uplink»","aria-label":"Nome della configurazione",maxLength:60,onkeydown:k=>{if(k.key=="Enter")salva.click()}})
+ const salva=e("button",{disabled:!pronto,onclick:()=>{const n=nome.value.trim();if(!n){nome.focus();return}const fai=()=>semplice("config-salva",{nome:n,mirror:m});(v.configurazioni||[]).some(c=>c.nome==n)?dialogo("Sostituire «"+n+"»?",[e("p",{},"C'è già una configurazione con questo nome.")],[["Sostituisci",fai]]):fai()}},"Salva")
+ const b2=e("section",{},e("h2",{},"Configurazioni salvate"),e("div.f",{style:"margin-bottom:8px"},nome,salva),v.mirror&&e("div.r",{},e("div.g",{},e("b",{},"Ultima applicata"),e("br"),e("small",{},riassunto(v.mirror)+", "+quando(v.applicato))),e("button",{disabled:!x?.stato,onclick:()=>{prendi(v.mirror);esito=null;disegna()}},"Carica")),
+  ...(v.configurazioni||[]).map(c=>e("div.r",{},e("div.g",{},e("b",{},c.nome),x?.stato&&uguali(c.mirror,m)?" (scelta adesso)":"",e("br"),e("small",{},riassunto(c.mirror)+", "+quando(c.quando))),e("button",{disabled:!x?.stato,onclick:()=>{prendi(c.mirror);esito=null;disegna()}},"Carica"),e("button",{onclick:()=>dialogo("Eliminare «"+c.nome+"»?",[e("p",{},"Sullo switch non cambia niente.")],[["Elimina",()=>{setTimeout(()=>semplice("config-togli",{nome:c.nome}))}]])},"Elimina"))),
+  e("small",{},"«Carica» segna le porte nella tabella. Sullo switch si scrive solo con «Applica»."))
+ const a=v.automatico,ogni=e("select",{"aria-label":"Ogni quanto"},...[[5,"5 minuti"],[15,"15 minuti"],[30,"30 minuti"],[60,"ora"]].map(([n,t])=>e("option",{value:n,selected:n==(a.minuti||15)},t)))
+ const b3=e("section",{},e("h2",{},a.minuti?"● Mantieni in automatico: acceso":"○ Mantieni in automatico: spento"),e("p",{style:"margin:0 0 9px"},"Rilegge lo switch e rimette l'ultimo mirror applicato, solo se manca o è diverso."),
+  a.possibile&&e("div.f",{style:"flex-wrap:wrap"},"Ogni",ogni,a.minuti?e("button",{onclick:()=>semplice("automatico",{minuti:0})},"Spegni"):e("button",{disabled:!v.mirror,onclick:()=>semplice("automatico",{minuti:+ogni.value})},"Accendi"),a.minuti?e("button",{onclick:()=>semplice("prova-automatico",{},"Controllo in corso…")},"Controlla adesso"):null),
+  !v.mirror&&e("p.m",{},"Prima applica un mirror a questo switch."),
+  a.minuti&&a.spostata?e("div.nota.male",{},"▲ L'app è stata spostata: spegni e riaccendi il controllo automatico."):null,
+  a.possibile&&e("p.m",{style:"margin:9px 0"},"Funziona anche con l'app chiusa, ma non quando il Mac dorme. Per un controllo continuo usa una macchina Linux sempre accesa."),
+  e("button",{disabled:!v.mirror,onclick:()=>comando(+ogni.value)},"Mostra il comando…"),
+  ...(a.controlli||[]).slice(0,5).map(c=>e("div.r",{},e("div.g",{},e("b",{},({"a posto":"● A posto","rimesso":"▲ Rimesso"})[c.esito]||"✕ Errore"),c.esito=="a posto"?"":": "+c.testo,e("br"),e("small",{},quando(c.quando))))))
+ if(a.minuti)ogni.onchange=()=>semplice("automatico",{minuti:+ogni.value})
+ d.replaceChildren(...[b1,b2,b3].filter(Boolean))}
+
+async function copia(s){try{await navigator.clipboard.writeText(s);return true}catch{const t=e("textarea",{value:s,style:"position:fixed;opacity:0"});$("#dlg").append(t);t.select();const ok=document.execCommand("copy");t.remove();return ok}}
+async function comando(minuti){let c;try{c=await api("comando",{indirizzo:scelto,minuti})}catch(er){dialogo("Non riuscito",[e("p",{},er.message)]);return}
+ const pezzo=(t,s)=>{const b=e("button",{onclick:async()=>{b.textContent=await copia(s)?"Copiato":"Selezionalo a mano"}},"Copia");return e("div",{style:"margin-top:14px"},e("div.f",{style:"margin:0;justify-content:space-between"},e("b",{},t),b),e("pre",{},s))}
+ dialogo("Comando per "+voce().nome,[pezzo("Su questo computer, una volta",c.qui),e("h2",{style:"margin-top:20px"},"Su una macchina Linux sempre accesa"),e("p",{style:"margin:0"},"Copia il programma in /usr/local/bin/unifimultimirror. Poi, da root:"),
+  pezzo("1. Il file con la password (la chiede, non si vede)","install -d -m 700 /etc/unifimultimirror && ( umask 077; read -rsp 'Password: ' P; printf '%s\\n' \"$P\" > "+c.pw+" )"),pezzo("2. Prova a mano",c.linux),pezzo("3. Riga da aggiungere in /etc/cron.d/unifimultimirror",c.cron),
+  e("small",{},"Il comando per Linux contiene le porte di adesso: se cambi il mirror, va rifatto.")],null,true)}
+
+$("#b-aggiungi").onclick=()=>aggiungi()
+$("#b-esporta").onclick=async()=>{const r=await semplice("esporta");if(r)dialogo("Elenco esportato",[e("p",{},"Switch e configurazioni, senza password:"),e("pre",{},r.file)])}
+$("#b-importa").onclick=()=>$("#file").click()
+$("#file").onchange=async x=>{const f=x.target.files[0];x.target.value="";if(!f)return;let v;try{v=JSON.parse(await f.text());if(!Array.isArray(v))throw 0}catch{dialogo("Non riuscito",[e("p",{},"Il file non è un elenco di UnifiMultimirror.")]);return}
+ const r=await semplice("importa",{voci:v});if(r)dialogo("Elenco importato",[e("p",{},"Aggiunti "+r.switch+" switch e "+r.configurazioni+" configurazioni. Le password non sono nel file: si scrivono al primo collegamento.")])}
+ricarica().then(disegna,er=>dialogo("Non riuscito",[e("p",{},er.message)]))
+setInterval(()=>{if(!occupato&&!$("#dlg").open&&!$("#destra").contains(document.activeElement)&&elenco.some(v=>v.automatico.minuti))ricarica().then(disegna)},60000)
+</script></body></html>

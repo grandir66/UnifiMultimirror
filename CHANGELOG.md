@@ -5,6 +5,10 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 ## [Non rilasciato]
 
 ### Aggiunto
+- **App con finestra 0.1.0** (27/12/2026, `app/`, `mac/`): sostituirà il Python. Configurazioni salvate con un nome ed
+  elenco esportabile, perché il controller cancella il mirror e va rimesso uguale; «Mantieni in automatico» e comando
+  `mantieni`, che rileggono lo switch e scrivono solo se il mirror manca o è diverso. Finestra e controllo automatico non
+  scrivono mai insieme sullo stesso switch; l'app chiusa a metà di «Applica» prima finisce.
 - **Motore in Go** (27/12/2026, `motore/`): primo pezzo dell'app con finestra che sostituirà il Python, per avere un
   programma solo senza `.venv`. Dice «riuscito» solo se la rilettura combacia, espande gli intervalli di porte, ricorda più
   switch, controlla che la chiave dello switch non sia cambiata e tiene la password nel Portachiavi. Provato con uno switch

@@ -4,7 +4,29 @@ Tool per la gestione del **port mirroring multi-porta** su switch Ubiquiti UniFi
 
 Il controller UniFi supporta nativamente solo una singola porta in mirroring. Questo tool permette di configurare **multiple porte source** via CLI SSH, superando questa limitazione.
 
-## Caratteristiche
+## L'app (dal 27/12/2026)
+
+App con finestra per Mac, e un file solo per Linux (la pagina si apre nel browser). Non si installa niente.
+`bash scripts/costruisci.sh` prepara in `dist/` lo zip per Mac e i due file per Linux.
+
+- **Elenco degli switch**, con lo stato del mirror; password nel Portachiavi del Mac, su Linux si scrive ogni volta.
+- **Tabella delle porte**: spunti quelle da copiare, scegli quella che riceve, vedi i comandi prima di mandarli.
+- **Applica** scrive, rilegge lo switch e dice «Mirror attivo» solo se combacia.
+- **Configurazioni salvate** con un nome, per ogni switch; elenco intero esportabile e importabile (senza password).
+- **Mantieni in automatico**: a intervalli rilegge lo switch e rimette l'ultimo mirror applicato, solo se manca o è
+  diverso. Sul Mac si accende dalla finestra (launchd); per una macchina Linux la finestra prepara la riga di cron.
+
+```bash
+unifimultimirror mantieni --switch <nome o indirizzo>      # con l'elenco di questo computer
+unifimultimirror mantieni --indirizzo <ip> --utente admin --impronta SHA256:… \
+  --destinazione 0/3 --sorgenti 0/4,0/8 --password-file /etc/unifimultimirror/<ip>.password
+```
+
+Esce con 0 se il mirror è a posto o è stato rimesso, con 1 se qualcosa non va, con 2 se il comando è scritto male.
+
+Provata con switch finti, non ancora su uno vero: fino ad allora resta anche il programma in Python descritto sotto.
+
+## Programma in Python: caratteristiche
 
 - **Interfaccia TUI** (Text User Interface) con navigazione da tastiera
 - **Visualizzazione porte** con stato link, VLAN (PVID e Tagged), ruolo mirroring
