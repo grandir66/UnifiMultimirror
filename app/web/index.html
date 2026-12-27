@@ -89,7 +89,14 @@ function guasto(er,ind,riprova){
  if(er.codice=="password"){chiediPassword(ind,er.message,riprova);return true}
  if(er.codice=="chiave"){dialogo("La chiave dello switch è cambiata",[e("p",{},"A "+ind+" risponde un apparato con una chiave diversa da quella vista la prima volta. È normale dopo una sostituzione o un ripristino di fabbrica. Se non è successo, non continuare: la password andrebbe a un apparato sconosciuto.")],
   [["Accetta la nuova chiave",()=>riprova({nuova_chiave:true})]]);return true}
+ if(er.codice=="modello"){dialogo("Modello mai provato",[e("p",{},"Su questo modello l'app non ha mai scritto ("+er.message.split(": ").pop()+"). Lo switch può rifiutare i comandi o prenderli in un altro modo."),e("p",{},"Per la prima prova usa come porta che riceve una porta libera, e copiane una sola.")],
+  [["Applica lo stesso",()=>{setTimeout(()=>riprova({conferma:true}))}]]);return true}
  return false}
+
+// rapporto salva in Documenti le risposte dello switch ai comandi di lettura
+async function rapporto(ind,extra){
+ try{const r=await lavora("Raccolgo le risposte dello switch, fino a un minuto…",()=>api("rapporto",{indirizzo:ind,...extra}));dialogo("Rapporto salvato",[e("p",{},"Solo comandi di lettura: sullo switch non è cambiato niente. Password e chiavi sono nascoste, nomi e indirizzi no."),e("pre",{},r.file)])}
+ catch(er){if(!guasto(er,ind,x=>rapporto(ind,{...extra,...x})))dialogo("Non riuscito",[e("p",{},er.message)])}}
 
 function dialogo(titolo,corpo,azioni,largo){const d=$("#dlg");d.className=largo?"largo":"";d.replaceChildren(e("h2",{},titolo),...corpo,
  e("div.f",{},e("button",{onclick:()=>d.close()},azioni?"Annulla":"Chiudi"),(azioni||[]).map(([t,f],i)=>e(i==azioni.length-1?"button.pr":"button",{onclick:async()=>{if(await f()!==false)d.close()}},t))));if(!d.open)d.showModal()}
@@ -104,7 +111,8 @@ function aggiungi(v){const[l1,nome]=campo("Nome",{value:v?.nome||"",placeholder:
  [l4,pw]=campo("Password",{type:"password",autocomplete:"off",placeholder:v?.password_salvata?"già salvata":""}),s=e("input",{type:"checkbox",checked:mac}),er=e("p",{role:"alert"});[nome,ind,ut,pw].forEach(x=>invio(x))
  const prova=async extra=>{er.textContent="Mi collego e leggo le porte…";const b=[...$("#dlg").querySelectorAll("button")];b.forEach(x=>x.disabled=true)
   try{const i=ind.value.trim(),r=await api("aggiungi",{nome:nome.value,indirizzo:i,utente:ut.value,password:pw.value,salva:mac&&s.checked,...extra});await ricarica();scelto=i;esito=null;accogli(i,r);disegna()}
-  catch(x){b.forEach(y=>y.disabled=false);if(x.codice=="chiave"){guasto(x,ind.value,y=>{aggiungi(v);return prova(y)});return false}er.textContent=x.message;return false}}
+  catch(x){b.forEach(y=>y.disabled=false);if(x.codice=="chiave"){guasto(x,ind.value,y=>{aggiungi(v);return prova(y)});return false}
+   er.replaceChildren(x.message,x.codice?"":e("div",{style:"margin-top:8px"},e("button",{onclick:()=>{$("#dlg").close();rapporto(ind.value.trim(),{utente:ut.value,password:pw.value})}},"Salva un rapporto di lettura")));return false}}
  dialogo(v?"Modifica switch":"Aggiungi switch",[l1,l2,l3,l4,mac?e("p",{},e("label",{},s," Salva la password nel Portachiavi")):e("small",{},"Su questo computer la password si scrive ogni volta."),er],[["Collega",()=>prova()]]);(v?nome:ind).focus()}
 
 async function applica(m){esito=null;const ind=scelto
@@ -122,7 +130,7 @@ function disegna(){
 function centro(){const c=$("#centro"),v=voce(),x=visti[scelto],alto=$("#porte")?.scrollTop||0
  if(!v){c.replaceChildren(e("div.vuoto",{},e("h1",{},elenco.length?"Scegli uno switch":"Nessuno switch in elenco"),e("p",{},elenco.length?"Quando lo scegli, il programma si collega e ne legge le porte. Non scrive niente finché non premi «Applica allo switch».":"Aggiungi il primo: servono l'indirizzo e la password SSH degli apparati.")));return}
  const testa=e("div.f",{},e("div.g",{},e("h1",{},v.nome),e("small",{},[x?.stato?.nome!=v.nome&&x?.stato?.nome,v.indirizzo,x?.stato?.modello,x?.stato?.firmware&&"firmware "+x.stato.firmware,x?.quando&&"letto alle "+x.quando.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})].filter(Boolean).join(" · "))),
-  e("button",{onclick:()=>leggi(scelto)},"Rileggi"),e("button",{onclick:()=>aggiungi(v)},"Modifica"),e("button",{onclick:()=>dialogo("Togliere "+v.nome+" dall'elenco?",[e("p",{},"Si cancellano anche le configurazioni salvate, la password e il controllo automatico di questo switch. Sullo switch non cambia niente.")],[["Togli",async()=>{delete visti[scelto];await semplice("togli",{})}]])},"Togli"))
+  e("button",{onclick:()=>leggi(scelto)},"Rileggi"),e("button",{title:"Salva in un file cosa risponde lo switch ai comandi di lettura",onclick:()=>rapporto(scelto)},"Rapporto"),e("button",{onclick:()=>aggiungi(v)},"Modifica"),e("button",{onclick:()=>dialogo("Togliere "+v.nome+" dall'elenco?",[e("p",{},"Si cancellano anche le configurazioni salvate, la password e il controllo automatico di questo switch. Sullo switch non cambia niente.")],[["Togli",async()=>{delete visti[scelto];await semplice("togli",{})}]])},"Togli"))
  if(!x?.stato){c.replaceChildren(testa,x?.errore?e("div.nota.male",{role:"alert"},e("b",{},"Non riesco a leggere lo switch"),e("div",{},x.errore)):e("p.m",{},"Non ancora letto."));return}
  const s=x.stato,caduto=!(s.sessione.destinazione||s.sessione.sorgenti?.length)
  const nota=v.mirror&&x.differenze?.length?e("div.nota.male.f",{},e("div.g",{},e("b",{},caduto?"▲ Sullo switch non c'è più il mirror":"▲ Il mirror sullo switch è diverso dall'ultimo applicato"),e("div",{},caduto?"Ultimo applicato: "+riassunto(v.mirror)+", il "+quando(v.applicato):x.differenze.join("; "))),e("button",{onclick:()=>applica(v.mirror)},"Riapplica")):null

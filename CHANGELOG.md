@@ -5,6 +5,12 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 ## [Non rilasciato]
 
 ### Aggiunto
+- **Rapporto di lettura** (0.2.0, 27/12/2026): un file in Documenti con le risposte dello switch ai soli comandi di lettura,
+  per capire i modelli che l'app non riconosce; prima diceva solo «non si riconosce nessuna porta». Si può fare anche per
+  uno switch che non si riesce ad aggiungere. Della configurazione passano solo le righe che servono: password, chiavi e
+  tutto ciò che non si riconosce restano nascosti.
+- **Conferma sui modelli mai provati** (0.2.0): uno switch sconosciuto viene letto come un aggregator, quindi il primo
+  «Applica» su un modello non provato chiede conferma. Non la chiede più dopo che su quello switch è riuscito.
 - **App con finestra 0.1.0** (27/12/2026, `app/`, `mac/`): sostituisce il Python. Configurazioni salvate con un nome ed
   elenco esportabile, perché il controller cancella il mirror e va rimesso uguale; «Mantieni in automatico» e comando
   `mantieni`, che rileggono lo switch e scrivono solo se il mirror manca o è diverso. Finestra e controllo automatico non

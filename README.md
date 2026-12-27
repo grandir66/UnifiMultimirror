@@ -11,6 +11,10 @@ App con finestra per Mac, e un file solo per Linux (la pagina si apre nel browse
 - **Configurazioni salvate** con un nome, per ogni switch; elenco intero esportabile e importabile (senza password).
 - **Mantieni in automatico**: il controller cancella il mirror quando riscrive la configurazione dello switch. A
   intervalli l'app rilegge lo switch e rimette l'ultimo mirror applicato, solo se manca o è diverso.
+- **Rapporto**: salva in Documenti le risposte dello switch ai soli comandi di lettura, con password e chiavi nascoste.
+  Serve per i modelli che l'app non riconosce.
+
+Sui modelli su cui non è ancora stata provata, il primo «Applica» chiede conferma.
 
 ## Costruirla
 

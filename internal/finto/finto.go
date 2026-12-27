@@ -33,11 +33,16 @@ type Switch struct {
 	Intervalli bool   // scrive le sorgenti come intervallo
 	Conf       string // running-config al posto di quella di prova
 	Stato      string // idem per lo stato delle porte
+	SenzaCLI   bool   // resta nella shell: nessun comando esiste
 }
 
 const provaEdge = `!System Description "USW-Pro-Aggregation, 7.1.26, Linux 4.4.153"
 !System Software Version "7.1.26"
 snmp-server sysname "SW-PROVA"
+username "admin" password 5f4dcc3b5aa7 level 15 encrypted
+snmp-server community "comunitafinta" ro
+crypto pki import
+MIIBpDCCAUqgAwIBAgIUCertificatoFinto
 vlan database
 vlan 2,4-7
 exit
@@ -95,6 +100,10 @@ te2 10G-Fiber Full 10000 Enabled Off Up Disabled
 func (f *Switch) rispondi(c string) string {
 	f.Lock()
 	defer f.Unlock()
+	if f.SenzaCLI && c != "" {
+		nome, _, _ := strings.Cut(c, " ")
+		return "-ash: " + nome + ": not found"
+	}
 	if x, ok := strings.CutPrefix(c, "monitor session 1 source interface "); ok {
 		x = breve(strings.TrimSuffix(x, " both"))
 		if x == f.Rifiuta {
@@ -221,11 +230,11 @@ func (f *Switch) riga(ch ssh.Channel) {
 		c = strings.TrimSpace(c)
 		switch c {
 		case "cli":
-			if !f.Enterprise {
+			if !f.Enterprise && !f.SenzaCLI {
 				prompt = "(UBNT) >"
 			}
 		case "enable":
-			if !f.Enterprise {
+			if !f.Enterprise && !f.SenzaCLI {
 				prompt = "(UBNT) #"
 			}
 		case "configure":

@@ -38,6 +38,19 @@ type Switch struct {
 
 // Apri entra nello switch e si ferma nella riga di comando con i permessi per configurare.
 func Apri(a Accesso) (*Switch, error) {
+	w, err := collega(a)
+	if err != nil {
+		return nil, err
+	}
+	if err := w.apriRiga(); err != nil {
+		w.Chiudi()
+		return nil, err
+	}
+	return w, nil
+}
+
+// collega entra nello switch senza aprire ancora il terminale.
+func collega(a Accesso) (*Switch, error) {
 	ind := a.Indirizzo
 	if _, _, err := net.SplitHostPort(ind); err != nil {
 		ind = net.JoinHostPort(ind, "22")
@@ -68,30 +81,27 @@ func Apri(a Accesso) (*Switch, error) {
 		return nil, fmt.Errorf("collegamento a %s non riuscito: %w", ind, err)
 	}
 	w.client = c
-	if err := w.apriRiga(); err != nil {
-		w.Chiudi()
-		return nil, err
-	}
 	return w, nil
 }
 
-func (w *Switch) apriRiga() error {
+// apriTerminale apre la shell e dà ciò che lo switch scrive per primo.
+func (w *Switch) apriTerminale() (string, error) {
 	s, err := w.client.NewSession()
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err = s.RequestPty("vt100", 24, 80, ssh.TerminalModes{}); err != nil {
-		return err
+		return "", err
 	}
 	if w.in, err = s.StdinPipe(); err != nil {
-		return err
+		return "", err
 	}
 	out, err := s.StdoutPipe()
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err = s.Shell(); err != nil {
-		return err
+		return "", err
 	}
 	go func() {
 		defer close(w.dati)
@@ -106,12 +116,21 @@ func (w *Switch) apriRiga() error {
 			}
 		}
 	}()
-	if _, err = w.aspetta(10 * time.Second); err != nil {
-		return fmt.Errorf("lo switch non mostra la riga di comando: %w", err)
+	r, err := w.aspetta(10 * time.Second)
+	if err != nil {
+		return r, fmt.Errorf("lo switch non mostra la riga di comando: %w", err)
+	}
+	return r, nil
+}
+
+func (w *Switch) apriRiga() error {
+	if _, err := w.apriTerminale(); err != nil {
+		return err
 	}
 	// Sull'Enterprise «cli» può non esistere: conta solo che dopo «enable» il prompt finisca con «#».
 	var r string
 	for _, c := range []string{"cli", "enable"} {
+		var err error
 		if r, err = w.comando(c, 10*time.Second); err != nil {
 			return err
 		}

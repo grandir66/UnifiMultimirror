@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/rand"
 	"crypto/subtle"
 	_ "embed"
@@ -108,6 +109,7 @@ type richiesta struct {
 	Password    string        `json:"password"`
 	Salva       bool          `json:"salva"`
 	NuovaChiave bool          `json:"nuova_chiave"`
+	Conferma    bool          `json:"conferma"` // scrivere anche su un modello mai provato
 	Mirror      motore.Mirror `json:"mirror"`
 	Minuti      int           `json:"minuti"`
 	Voci        []motore.Voce `json:"voci"`
@@ -162,6 +164,8 @@ func (a *app) gestore(gettone string) http.Handler {
 				cod = "password"
 			case errors.Is(err, motore.ErrImpronta):
 				cod = "chiave"
+			case errors.Is(err, motore.ErrModello):
+				cod = "modello"
 			}
 			w.WriteHeader(http.StatusBadRequest)
 			x = map[string]string{"errore": err.Error(), "codice": cod}
@@ -192,6 +196,8 @@ func (a *app) fai(cosa string, q richiesta) (any, error) {
 		})
 	case "leggi":
 		return a.leggi(q)
+	case "rapporto":
+		return a.rapporto(q)
 	case "comandi":
 		a.Lock()
 		s := a.letti[q.Indirizzo]
@@ -291,8 +297,8 @@ func (a *app) cambiaVoce(ind string, f func(*motore.Voce) error) error {
 	})
 }
 
-// apri si collega con la password data, oppure con quella tenuta o salvata.
-func (a *app) apri(v motore.Voce, q richiesta) (*motore.Switch, error) {
+// accesso prepara il collegamento con la password data, oppure con quella tenuta o salvata.
+func (a *app) accesso(v motore.Voce, q richiesta) (r motore.Accesso, err error) {
 	p := q.Password
 	if p == "" {
 		a.Lock()
@@ -300,30 +306,38 @@ func (a *app) apri(v motore.Voce, q richiesta) (*motore.Switch, error) {
 		a.Unlock()
 	}
 	if p == "" {
-		var err error
 		if p, err = motore.Password(v.Indirizzo, v.Utente); err != nil {
-			return nil, err
+			return r, err
 		}
 	}
 	if p == "" {
-		return nil, errServePassword
+		return r, errServePassword
 	}
 	if q.NuovaChiave {
 		v.Impronta = ""
 	}
-	w, err := motore.Apri(motore.Accesso{Indirizzo: v.Indirizzo, Utente: v.Utente, Password: p, Impronta: v.Impronta})
+	return motore.Accesso{Indirizzo: v.Indirizzo, Utente: v.Utente, Password: p, Impronta: v.Impronta}, nil
+}
+
+// ricorda tiene la password che ha funzionato finché l'app è aperta, e dimentica quella rifiutata.
+func (a *app) ricorda(x motore.Accesso, err error) {
+	a.Lock()
+	defer a.Unlock()
+	if err == nil {
+		a.pw[x.Indirizzo] = x.Password
+	} else if errors.Is(err, motore.ErrPassword) {
+		delete(a.pw, x.Indirizzo)
+	}
+}
+
+func (a *app) apri(v motore.Voce, q richiesta) (*motore.Switch, error) {
+	x, err := a.accesso(v, q)
 	if err != nil {
-		if errors.Is(err, motore.ErrPassword) {
-			a.Lock()
-			delete(a.pw, v.Indirizzo)
-			a.Unlock()
-		}
 		return nil, err
 	}
-	a.Lock()
-	a.pw[v.Indirizzo] = p
-	a.Unlock()
-	return w, nil
+	w, err := motore.Apri(x)
+	a.ricorda(x, err)
+	return w, err
 }
 
 type letto struct {
@@ -429,6 +443,9 @@ func (a *app) applica(q richiesta) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !s.Provato() && v.Mirror == nil && !q.Conferma {
+		return nil, fmt.Errorf("%w: %s", motore.ErrModello, cmp.Or(s.Modello, "sconosciuto"))
+	}
 	e, err := w.Applica(s, q.Mirror)
 	if err != nil {
 		return nil, err
@@ -451,16 +468,52 @@ func (a *app) esporta() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	casa, err := os.UserHomeDir()
+	d, err := documenti()
 	if err != nil {
 		return nil, err
+	}
+	f := filepath.Join(d, "UnifiMultimirror-"+time.Now().Format("20060102-150405")+".json")
+	return map[string]string{"file": f}, motore.Archivio{File: f}.Scrivi(v)
+}
+
+func documenti() (string, error) {
+	casa, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
 	}
 	d := filepath.Join(casa, "Documents")
 	if _, err := os.Stat(d); err != nil {
 		d = casa
 	}
-	f := filepath.Join(d, "UnifiMultimirror-"+time.Now().Format("20060102-150405")+".json")
-	return map[string]string{"file": f}, motore.Archivio{File: f}.Scrivi(v)
+	return d, nil
+}
+
+// rapporto scrive in Documenti cosa risponde lo switch ai comandi di lettura. Vale anche per uno switch che non è
+// ancora in elenco: è proprio quello che non si riesce ad aggiungere.
+func (a *app) rapporto(q richiesta) (any, error) {
+	v, err := trovaVoce(a.arch, q.Indirizzo)
+	if err != nil {
+		v = motore.Voce{Indirizzo: q.Indirizzo}
+	}
+	v.Utente = cmp.Or(q.Utente, v.Utente, "admin")
+	x, err := a.accesso(v, q)
+	if err != nil {
+		return nil, err
+	}
+	t, err := motore.Rapporto(x)
+	a.ricorda(x, err)
+	if err != nil {
+		return nil, err
+	}
+	d, err := documenti()
+	if err != nil {
+		return nil, err
+	}
+	ora := time.Now()
+	f := filepath.Join(d, "UnifiMultimirror-rapporto-"+motore.NomeFile(v.Indirizzo)+"-"+ora.Format("20060102-150405")+".txt")
+	testa := "Rapporto di lettura di UnifiMultimirror " + versione + ", " + ora.Format("02/01/2006 15:04") + "\nSwitch: " + v.Indirizzo +
+		"\nSolo comandi di lettura. Password, chiavi e righe non riconosciute sono nascoste; nomi e indirizzi no.\n"
+	return map[string]string{"file": f}, os.WriteFile(f, []byte(testa+t), 0o600)
 }
 
 // importa aggiunge ciò che manca e non tocca ciò che c'è: un nome già usato si importa con «(importata)».

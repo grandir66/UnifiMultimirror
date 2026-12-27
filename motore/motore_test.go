@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/grandir66/UnifiMultimirror/internal/finto"
@@ -98,6 +99,35 @@ func TestAccesso(t *testing.T) {
 	}
 	if _, err := Apri(Accesso{Indirizzo: ind, Utente: "admin", Password: "giusta", Impronta: "SHA256:altra"}); !errors.Is(err, ErrImpronta) {
 		t.Errorf("chiave cambiata: %v", err)
+	}
+}
+
+func TestRapporto(t *testing.T) {
+	t.Parallel()
+	leggi := func(f *finto.Switch) string {
+		r, err := Rapporto(Accesso{Indirizzo: avvia(t, f), Utente: "admin", Password: "giusta"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	r := leggi(&finto.Switch{Dest: "0/3", Src: []string{"0/8"}, Attiva: true})
+	for _, no := range []string{"5f4dcc3b5aa7", "comunitafinta", "MIIB", "giusta"} {
+		if strings.Contains(r, no) {
+			t.Errorf("nel rapporto c'è %q", no)
+		}
+	}
+	for _, si := range []string{"interface 0/8", "description 'verso Magazzino'", "username ‹riga nascosta›", "monitor session 1 source interface 0/8", "3/1  ch1", "provato: true", "Mirror: 0/3 ← 0/8"} {
+		if !strings.Contains(r, si) {
+			t.Errorf("nel rapporto manca %q\n%s", si, r)
+		}
+	}
+	// uno switch senza riga di comando: è il caso per cui il rapporto serve
+	if r = leggi(&finto.Switch{SenzaCLI: true}); !strings.Contains(r, "-ash: cli: not found") || !strings.Contains(r, "non si riconosce nessuna porta") {
+		t.Error(r)
+	}
+	if _, s := entra(t, &finto.Switch{Enterprise: true}); s.Provato() {
+		t.Error("l'Enterprise non è ancora provato")
 	}
 }
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -63,6 +64,27 @@ func TestGiroCompleto(t *testing.T) {
 	}
 	if v, _ := trovaVoce(b.arch, ind); len(v.Configurazioni) != 2 || v.Configurazioni[1].Nome != "Una (importata)" {
 		t.Errorf("importa: %+v", v.Configurazioni)
+	}
+}
+
+func TestModelloMaiProvato(t *testing.T) {
+	t.Parallel()
+	f := &finto.Switch{Enterprise: true}
+	ind, chiudi := f.Avvia()
+	defer chiudi()
+	a := nuova(t)
+	fai(t, a, "aggiungi", richiesta{Indirizzo: ind, Password: "giusta"})
+	q := richiesta{Indirizzo: ind, Mirror: motore.Mirror{Destinazione: "tw8", Sorgenti: []string{"te2"}}}
+	if _, err := a.fai("applica", q); !errors.Is(err, motore.ErrModello) || f.Dest != "" {
+		t.Fatalf("doveva fermarsi: %v, %q", err, f.Dest)
+	}
+	q.Conferma = true
+	if e := fai(t, a, "applica", q).(*motore.Esito); !e.OK {
+		t.Fatalf("%+v", e)
+	}
+	q.Conferma = false // su questo switch ormai è riuscito
+	if e := fai(t, a, "applica", q).(*motore.Esito); !e.OK {
+		t.Fatalf("%+v", e)
 	}
 }
 
