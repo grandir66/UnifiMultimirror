@@ -5,7 +5,7 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 ## [Non rilasciato]
 
 ### Aggiunto
-- **App con finestra 0.1.0** (27/12/2026, `app/`, `mac/`): sostituirà il Python. Configurazioni salvate con un nome ed
+- **App con finestra 0.1.0** (27/12/2026, `app/`, `mac/`): sostituisce il Python. Configurazioni salvate con un nome ed
   elenco esportabile, perché il controller cancella il mirror e va rimesso uguale; «Mantieni in automatico» e comando
   `mantieni`, che rileggono lo switch e scrivono solo se il mirror manca o è diverso. Finestra e controllo automatico non
   scrivono mai insieme sullo stesso switch; l'app chiusa a metà di «Applica» prima finisce.
@@ -18,6 +18,11 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
   La TUI riconosce il dialetto dalla running-config, legge porte e sessione, manda i comandi giusti (destinazione
   `network`, così l'apparato collegato resta gestibile) e verifica con `show monitor session 1`. Anche gli script
   generati usano apertura e chiusura del dialetto. Il menu classico (`main.py`) resta solo EdgeSwitch.
+
+### Tolto
+- **Programma in Python** (27/12/2026): TUI, menu numerato, script generati e il vecchio `ssh_script.py`. L'app fa le stesse
+  cose ed è provata su un USW-Pro-Aggregation vero. Con loro spariscono gli script che dicevano «applicata» senza controllare e
+  quello che mandava i comandi dell'aggregator all'ultimo switch usato.
 
 ### Modificato
 - Paginazione «More: <space>» dell'Enterprise gestita: prima la running-config si fermava alla prima pagina.
