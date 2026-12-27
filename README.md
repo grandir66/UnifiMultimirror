@@ -24,7 +24,8 @@ unifimultimirror mantieni --indirizzo <ip> --utente admin --impronta SHA256:… 
 
 Esce con 0 se il mirror è a posto o è stato rimesso, con 1 se qualcosa non va, con 2 se il comando è scritto male.
 
-Provata con switch finti, non ancora su uno vero: fino ad allora resta anche il programma in Python descritto sotto.
+Provata su un USW-Pro-Aggregation vero il 27/12/2026; sugli Enterprise solo con uno switch finto. Il programma in Python
+descritto sotto resta finché non si toglie.
 
 ## Programma in Python: caratteristiche
 
