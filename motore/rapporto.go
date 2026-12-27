@@ -23,9 +23,10 @@ func (s *Stato) Provato() bool {
 
 // comandiRapporto leggono e basta. Mai «?»: sull'Enterprise eseguirebbe il comando.
 var comandiRapporto = []string{
-	"info", "which cli swctrl telnet", // la shell di partenza, prima della riga di comando
+	"info", "which cli swctrl telnet", "swctrl lldp show", // la shell di partenza, prima della riga di comando
 	"cli", "enable", "show version", confLetta,
 	"show interfaces status all", "show interface status", "show port-channel brief", "show monitor session 1",
+	"show lldp neighbors", "show cdp neighbors", "show lldp remote-device all", "show isdp neighbors detail",
 }
 
 const (
@@ -74,6 +75,7 @@ func Rapporto(a Accesso) (string, error) {
 			fmt.Fprintf(&b, "----- %v\n", err)
 		}
 	}
+	mndp := inAscolto()
 	r, err := w.apriTerminale()
 	scrivi("Appena entrati", "", r, err)
 	muti := 0
@@ -97,7 +99,25 @@ func Rapporto(a Accesso) (string, error) {
 		fmt.Fprintf(&b, "%v\n", err)
 		return b.String(), nil
 	}
+	w.traccia = func(c, r string, err error) {
+		if slices.Contains(comandiRapporto, c) {
+			return // c'è già sopra
+		}
+		if x := strings.SplitN(r, "\n", 41); len(x) == 41 {
+			r = strings.Join(x[:40], "\n") + "\n(il resto non serve)"
+		}
+		scrivi(c, c, r, err)
+	}
+	mk := <-mndp
+	w.LeggiVicini(s, mk.v, mk.err)
+	b.WriteString("\n===== Riassunto\n")
 	fmt.Fprintf(&b, "Tipo: %s\nModello: %s (provato: %t)\nFirmware: %s\nPorte: %d\nGruppi: %d\nMirror: %s ← %s (attivo: %t)\n", s.Dialetto, s.Modello, s.Provato(), s.Firmware,
 		len(s.Porte), len(s.Gruppi), s.Sessione.Destinazione, strings.Join(s.Sessione.Sorgenti, ", "), s.Sessione.Attiva)
+	for _, f := range s.Fonti {
+		fmt.Fprintf(&b, "%s: %d vicini %s\n", f.Nome, f.Trovati, f.Nota)
+	}
+	for _, v := range s.Vicini {
+		fmt.Fprintf(&b, "%s → %s, porta %s, %s, %s, %s (%s)\n", v.Porta, v.Nome, v.SuaPorta, v.Indirizzo, v.MAC, v.Modello, strings.Join(v.Da, ", "))
+	}
 	return b.String(), nil
 }

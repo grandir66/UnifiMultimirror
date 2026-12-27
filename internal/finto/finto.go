@@ -97,6 +97,91 @@ te1 10G-Fiber Full -- Enabled Off Down --
 te2 10G-Fiber Full 10000 Enabled Off Up Disabled
 `
 
+// I vicini: su 0/8 uno switch che si annuncia in LLDP e in CDP, su 0/31 due apparati.
+const lldpEdge = `LLDP Remote Device Summary
+
+Local
+Interface  RemID    Chassis ID            Port ID             System Name
+---------  -------  --------------------  ------------------  ------------------
+0/3
+0/8        3        02:00:00:00:00:08     Port 49             SW-CORE-CON-UN-...
+0/9
+0/31       17       192.0.2.75            02:00:00:00:00:75   telefono
+0/31       18       02:00:00:00:00:31     02:00:00:00:00:32
+`
+
+var lldpDettaglio = map[string]string{
+	"0/8": `LLDP Remote Device Detail
+
+Local Interface: 0/8
+
+Remote Identifier: 3
+Chassis ID Subtype: MAC Address
+Chassis ID: 02:00:00:00:00:08
+Port ID Subtype: Local
+Port ID: Port 49
+System Name: SW-CORE-CON-UN-NOME-LUNGO
+System Description: USW-Pro-48-PoE, 7.6.11
+Port Description: SFP+ 1
+System Capabilities Supported: bridge, router
+System Capabilities Enabled: bridge
+Management Address:
+  Type: IPv4
+  Address: 192.0.2.8
+Time to Live: 114 seconds
+`,
+	"0/31": `LLDP Remote Device Detail
+
+Local Interface: 0/31
+
+Remote Identifier: 17
+Chassis ID Subtype: Network Address
+Chassis ID: 192.0.2.75
+Port ID Subtype: MAC Address
+Port ID: 02:00:00:00:00:75
+System Name: telefono
+System Description:
+Port Description: LAN
+
+Remote Identifier: 18
+Chassis ID Subtype: MAC Address
+Chassis ID: 02:00:00:00:00:31
+Port ID Subtype: MAC Address
+Port ID: 02:00:00:00:00:32
+System Name:
+Port Description:
+`}
+
+const isdpEdge = `
+Device ID                                      SW-CORE-CON-UN-NOME-LUNGO
+Address(es):
+     IP Address:                               192.0.2.8
+Capability                                     Switch IGMP
+Platform                                       USW-Pro-48-PoE
+Interface                                      0/8
+Port ID                                        Port 49
+Holdtime                                       131
+Advertisement Version                          2
+Entry last changed time                        0 days 00:01:59
+Version:                                       7.6.11
+`
+
+const macEdge = `VLAN ID  MAC Address         Interface              IfIndex  Status
+-------  ------------------  ---------------------  -------  ------------
+1        02:00:00:00:00:08   0/8                    8        Learned
+20       02:00:00:00:00:4D   3/1                    54       Learned
+1        02:00:00:00:00:FF   5/1                    49       Management
+`
+
+const lldpEnt = `System capability legend:
+B - Bridge; R - Router; W - Wlan Access Point; T - telephone;
+
+  Port       Device ID          Port ID        System Name    Capabilities  TTL
+--------- ----------------- ----------------- --------------- ------------ -----
+te2       02:00:00:00:00:08 Port 50           SW-CORE-CON-UN- B, R          95
+                                              NOME-LUNGO
+`
+
 func (f *Switch) rispondi(c string) string {
 	f.Lock()
 	defer f.Unlock()
@@ -122,7 +207,22 @@ func (f *Switch) rispondi(c string) string {
 		f.Dest = breve(strings.TrimSuffix(x, " network"))
 		return ""
 	}
+	if x, ok := strings.CutPrefix(c, "show lldp remote-device detail "); ok {
+		return lldpDettaglio[x]
+	}
 	switch c {
+	case "show lldp remote-device all", "show isdp neighbors detail", "show mac-addr-table":
+		if f.Enterprise {
+			return "% Unrecognized command"
+		}
+		return map[string]string{"show lldp remote-device all": lldpEdge, "show isdp neighbors detail": isdpEdge, "show mac-addr-table": macEdge}[c]
+	case "show lldp neighbors":
+		if f.Enterprise {
+			return lldpEnt
+		}
+		return "                ^\n% Invalid input detected at '^' marker."
+	case "show cdp neighbors":
+		return "% Unrecognized command"
 	case "no monitor session 1":
 		if f.Enterprise {
 			return "% Incomplete command."

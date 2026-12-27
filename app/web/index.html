@@ -9,7 +9,7 @@ button.pr{background:#14263a;color:#fff;height:42px;font-size:16px}button.pr:hov
 :focus-visible{outline:3px solid #e0a800;outline-offset:1px}
 input:not([type=checkbox]):not([type=radio]),select{height:34px;border:1.5px solid #8796a5;border-radius:5px;padding:0 9px;background:#fff}
 input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:#14263a;margin:0;cursor:pointer;vertical-align:middle}
-#tutto{display:grid;grid-template-columns:240px minmax(0,1fr) 380px;gap:14px;padding:14px;height:100%}
+#tutto{display:grid;grid-template-columns:240px minmax(0,1fr) 350px;gap:14px;padding:14px;height:100%}
 section{background:#fff;border:1.5px solid #c3d0db;border-radius:8px;min-height:0;overflow:auto;padding:12px 14px}
 h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 8px}small,.m{color:#465b6d;font-size:13.5px}
 .col{display:flex;flex-direction:column;gap:14px;min-height:0;overflow:auto;background:none;border:0;padding:0}.col>section{flex:none;overflow:visible}
@@ -19,8 +19,9 @@ h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 8px}small,.m{color:#465b
 .sw[aria-current=true]{background:#dceef6;border-left-color:#14263a}.sw b,.sw small,.sw span{display:block}
 #centro{display:flex;flex-direction:column}
 #porte{flex:1;overflow:auto;min-height:0;border:1px solid #c3d0db;border-radius:6px;margin-top:10px}
-table{border-collapse:collapse;width:100%}th{position:sticky;top:0;background:#14263a;color:#fff;text-align:left;font-size:14px;white-space:nowrap}th,td{padding:5px 9px;border-bottom:1px solid #dbe4eb}td{white-space:nowrap}td.d{white-space:normal;min-width:190px}td.t{white-space:normal;max-width:230px}
+table{border-collapse:collapse;width:100%}th{position:sticky;top:0;background:#14263a;color:#fff;text-align:left;font-size:14px;white-space:nowrap}th,td{padding:5px 6px;border-bottom:1px solid #dbe4eb}td{white-space:nowrap}td.d{white-space:normal;min-width:150px}td.t{white-space:normal;max-width:170px}th.t{white-space:normal;min-width:92px}
 .c{text-align:center}tr.src td{background:#dceef6}tr.dst td{background:#14263a;color:#fff}tr.dst .m{color:#fff}tr.giu td{color:#5d6f7f}
+.fz{position:sticky;background:#fff;right:0;width:58px;min-width:58px}.fz.p{right:58px;border-left:1px solid #c3d0db}th.fz{background:#14263a;z-index:2}td.v div{max-width:210px;overflow:hidden;text-overflow:ellipsis;min-height:1.25em}
 .nota{border:2px solid #14263a;border-radius:7px;padding:9px 12px;margin-top:10px}.nota.male{background:#fff3c4}
 pre{margin:6px 0 10px;padding:9px 11px;background:#eef3f7;border-radius:6px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto}
 .r{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #dbe4eb}.r .g{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -134,17 +135,23 @@ function centro(){const c=$("#centro"),v=voce(),x=visti[scelto],alto=$("#porte")
  if(!x?.stato){c.replaceChildren(testa,x?.errore?e("div.nota.male",{role:"alert"},e("b",{},"Non riesco a leggere lo switch"),e("div",{},x.errore)):e("p.m",{},"Non ancora letto."));return}
  const s=x.stato,caduto=!(s.sessione.destinazione||s.sessione.sorgenti?.length)
  const nota=v.mirror&&x.differenze?.length?e("div.nota.male.f",{},e("div.g",{},e("b",{},caduto?"▲ Sullo switch non c'è più il mirror":"▲ Il mirror sullo switch è diverso dall'ultimo applicato"),e("div",{},caduto?"Ultimo applicato: "+riassunto(v.mirror)+", il "+quando(v.applicato):x.differenze.join("; "))),e("button",{onclick:()=>applica(v.mirror)},"Riapplica")):null
- const cc=e("input.g",{type:"search",value:cerca,placeholder:"Cerca porta o descrizione","aria-label":"Cerca porta o descrizione",oninput:()=>{cerca=cc.value;righe()}})
+ const cc=e("input.g",{type:"search",value:cerca,placeholder:"Cerca porta, descrizione o apparato","aria-label":"Cerca porta, descrizione o apparato",oninput:()=>{cerca=cc.value;righe()}})
  const accese=[...s.porte.filter(p=>p.accesa&&!p.gruppo),...(s.gruppi||[]).filter(g=>g.acceso)].map(p=>p.id)
+ // chi si annuncia su ogni porta: una riga per apparato, le stesse righe in ogni colonna
+ const vicini={};for(const y of s.vicini||[])(vicini[y.porta]??=[]).push(y)
+ const chi=y=>y.nome||y.indirizzo||y.mac,cerco=p=>(p.id+" "+p.descrizione+" "+(vicini[p.id]||[]).map(y=>[y.nome,y.indirizzo,y.mac,y.modello].join(" ")).join(" ")).toLowerCase()
+ const cella=(p,f,altri)=>{const t=vicini[p.id]||[];return e("td.v",{},t.slice(0,t.length>4?3:4).map(y=>e("div",{title:[chi(y),y.modello,y.indirizzo,y.mac,y.da[0]=="MNDP"&&"L'annuncio MNDP attraversa gli switch: può essercene un altro in mezzo."].filter(Boolean).join("\n")},f(y))),t.length>4?e("div.m",{title:t.slice(3).map(chi).join("\n")},altri?"e altri "+(t.length-3):""):null)}
+ const visto=y=>y.da.join(", ")
+ const fonti=(s.fonti||[]).map(f=>e("small",{title:f.nota||"",style:"white-space:nowrap"},f.letta?f.nome+": "+f.trovati:"▲ "+f.nome+": non letto"))
  const tb=e("tbody"),cambia=()=>{esito=null;righe();destra()}
  function righe(){const q=cerca.toLowerCase(),tutte=[...s.porte,...(s.gruppi||[]).map(g=>({id:g.id,descrizione:"Gruppo "+g.nome+(g.membri?.length?": "+g.membri.join(", "):", vuoto"),accesa:g.acceso,eGruppo:true}))]
-  tb.replaceChildren(...tutte.filter(p=>(p.id+" "+p.descrizione).toLowerCase().includes(q)).map(p=>{const d=sel.destinazione==p.id,a=sel.sorgenti.has(p.id)
-   return e("tr"+(d?".dst":a?".src":p.accesa?"":".giu"),{},e("td",{},e("b",{},p.id)),e("td.d",{},p.descrizione||""),e("td",{},p.spenta?"✕ Disattivata":p.accesa?"● Accesa":"○ Spenta"),e("td",{},p.velocita||""),e("td",{},p.mezzo||""),e("td",{},p.eGruppo?"":String(p.vlan)),e("td.t",{},p.tagged?.length?intervalli(p.tagged):""),e("td",{},p.gruppo||""),
-    e("td.c",{},d?"":e("input",{type:"checkbox",checked:a,"aria-label":"Copia "+p.id,onchange:x=>{x.target.checked?sel.sorgenti.add(p.id):sel.sorgenti.delete(p.id);cambia()}})),
-    e("td.c",{},p.eGruppo?"":e("input",{type:"radio",name:"riceve",checked:d,"aria-label":"Riceve "+p.id,onchange:()=>{sel.destinazione=p.id;sel.sorgenti.delete(p.id);cambia()}})))}))}
+  tb.replaceChildren(...tutte.filter(p=>cerco(p).includes(q)).map(p=>{const d=sel.destinazione==p.id,a=sel.sorgenti.has(p.id)
+   return e("tr"+(d?".dst":a?".src":p.accesa?"":".giu"),{},e("td",{},e("b",{},p.id)),e("td.d",{},p.descrizione||""),cella(p,y=>chi(y)+(y.da[0]=="MNDP"?" (non diretto?)":""),true),cella(p,y=>y.sua_porta),e("td",{},p.spenta?"✕ Disattivata":p.accesa?"● Accesa":"○ Spenta"),e("td",{},p.velocita||""),e("td",{},p.mezzo||""),e("td",{},p.eGruppo?"":String(p.vlan)),e("td.t",{},p.tagged?.length?intervalli(p.tagged):""),e("td",{},p.gruppo||""),cella(p,y=>y.indirizzo),cella(p,visto),
+    e("td.c.fz.p",{},d?"":e("input",{type:"checkbox",checked:a,"aria-label":"Copia "+p.id,onchange:x=>{x.target.checked?sel.sorgenti.add(p.id):sel.sorgenti.delete(p.id);cambia()}})),
+    e("td.c.fz",{},p.eGruppo?"":e("input",{type:"radio",name:"riceve",checked:d,"aria-label":"Riceve "+p.id,onchange:()=>{sel.destinazione=p.id;sel.sorgenti.delete(p.id);cambia()}})))}))}
  righe()
- c.replaceChildren(...[testa,nota,e("div.f",{style:"margin-top:10px"},cc,e("button",{title:"Le porte di un gruppo si copiano una volta sola, col gruppo",onclick:()=>{sel.sorgenti=new Set(accese.filter(p=>p!=sel.destinazione));cambia()}},"Copia tutte le accese"),e("button",{onclick:()=>{prendi();cambia()}},"Svuota")),
-  e("div",{id:"porte"},e("table",{},e("thead",{},e("tr",{},...["Porta","Descrizione","Stato","Velocità","Collegamento","VLAN","VLAN con etichetta","Gruppo"].map(t=>e("th",{},t)),e("th.c",{},"Copia"),e("th.c",{},"Riceve"))),tb))].filter(Boolean))
+ c.replaceChildren(...[testa,nota,e("div.f",{style:"margin-top:10px"},cc,e("button",{title:"Le porte di un gruppo si copiano una volta sola, col gruppo",onclick:()=>{sel.sorgenti=new Set(accese.filter(p=>p!=sel.destinazione));cambia()}},"Copia tutte le accese"),e("button",{onclick:()=>{prendi();cambia()}},"Svuota"),...fonti),
+  e("div",{id:"porte"},e("table",{},e("thead",{},e("tr",{},...["Porta","Descrizione","Collegato a","Sua porta","Stato","Velocità","Collegamento","VLAN","VLAN con etichetta","Gruppo","Indirizzo","Visto con"].map(t=>e(t=="VLAN con etichetta"?"th.t":"th",{},t)),e("th.c.fz.p",{},"Copia"),e("th.c.fz",{},"Riceve"))),tb))].filter(Boolean))
  c.lastChild.scrollTop=alto}
 function intervalli(v){const r=[];for(const n of v){const u=r[r.length-1];u&&u[1]==n-1?u[1]=n:r.push([n,n])}return r.map(([a,b])=>a==b?a:a+"-"+b).join(", ")}
 

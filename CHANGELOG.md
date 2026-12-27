@@ -5,6 +5,11 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 ## [Non rilasciato]
 
 ### Aggiunto
+- **Chi è collegato a ogni porta** (0.3.0, 28/12/2026): colonne «Collegato a», «Sua porta», «Indirizzo»
+  e «Visto con», per scegliere le porte da copiare senza indovinare. LLDP e CDP si leggono dallo switch. MNDP, l'annuncio
+  di MikroTik, lo switch non lo legge: lo ascolta il computer e la porta si trova dalla tabella degli indirizzi dello
+  switch, quindi l'apparato può non essere collegato direttamente. Un protocollo che lo switch non ha compare come «non
+  letto», non come «nessun vicino». Il controllo automatico non legge i vicini. Le risposte entrano nel rapporto.
 - **Rapporto di lettura** (0.2.0, 27/12/2026): un file in Documenti con le risposte dello switch ai soli comandi di lettura,
   per capire i modelli che l'app non riconosce; prima diceva solo «non si riconosce nessuna porta». Si può fare anche per
   uno switch che non si riesce ad aggiungere. Della configurazione passano solo le righe che servono: password, chiavi e

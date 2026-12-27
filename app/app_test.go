@@ -14,6 +14,10 @@ import (
 	"github.com/grandir66/UnifiMultimirror/motore"
 )
 
+func init() {
+	motore.Annunci = func() ([]motore.Vicino, error) { return nil, errors.New("niente rete nelle prove") }
+}
+
 func nuova(t *testing.T) *app {
 	return &app{arch: motore.Archivio{File: filepath.Join(t.TempDir(), "switch.json")}, pw: map[string]string{}, letti: map[string]*motore.Stato{}}
 }
@@ -35,7 +39,7 @@ func TestGiroCompleto(t *testing.T) {
 	a := nuova(t)
 	fai(t, a, "aggiungi", richiesta{Indirizzo: ind, Password: "giusta"})
 	m := motore.Mirror{Destinazione: "0/3", Sorgenti: []string{"0/8", "3/1"}}
-	if e := fai(t, a, "applica", richiesta{Indirizzo: ind, Mirror: m}).(*motore.Esito); !e.OK {
+	if e := fai(t, a, "applica", richiesta{Indirizzo: ind, Mirror: m}).(*motore.Esito); !e.OK || len(e.Stato.Vicini) != 3 { // i vicini letti prima restano
 		t.Fatalf("%+v", e)
 	}
 	fai(t, a, "config-salva", richiesta{Indirizzo: ind, Nome: "Una", Mirror: m})

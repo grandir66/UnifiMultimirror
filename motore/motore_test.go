@@ -10,6 +10,14 @@ import (
 	"github.com/grandir66/UnifiMultimirror/internal/finto"
 )
 
+// nelle prove non si manda niente in rete: due MikroTik, uno solo dietro lo switch finto
+func init() {
+	Annunci = func() ([]Vicino, error) {
+		return []Vicino{{Nome: "MK-SEDE", MAC: "02:00:00:00:00:4D", SuaPorta: "ether1", Indirizzo: "192.0.2.77", Modello: "MikroTik RB5009"},
+			{Nome: "MK-ALTROVE", MAC: "02:00:00:00:00:99"}}, nil
+	}
+}
+
 func avvia(t *testing.T, f *finto.Switch) string {
 	ind, chiudi := f.Avvia()
 	t.Cleanup(chiudi)
@@ -117,7 +125,7 @@ func TestRapporto(t *testing.T) {
 			t.Errorf("nel rapporto c'è %q", no)
 		}
 	}
-	for _, si := range []string{"interface 0/8", "description 'verso Magazzino'", "username ‹riga nascosta›", "monitor session 1 source interface 0/8", "3/1  ch1", "provato: true", "Mirror: 0/3 ← 0/8"} {
+	for _, si := range []string{"interface 0/8", "description 'verso Magazzino'", "username ‹riga nascosta›", "monitor session 1 source interface 0/8", "3/1  ch1", "provato: true", "Mirror: 0/3 ← 0/8", "0/8 → SW-CORE-CON-UN-NOME-LUNGO, porta Port 49", "===== show lldp remote-device detail 0/8", "MNDP: 1 vicini"} {
 		if !strings.Contains(r, si) {
 			t.Errorf("nel rapporto manca %q\n%s", si, r)
 		}
@@ -128,6 +136,56 @@ func TestRapporto(t *testing.T) {
 	}
 	if _, s := entra(t, &finto.Switch{Enterprise: true}); s.Provato() {
 		t.Error("l'Enterprise non è ancora provato")
+	}
+}
+
+func TestVicini(t *testing.T) {
+	t.Parallel()
+	leggi := func(f *finto.Switch) *Stato {
+		w, _ := entra(t, f)
+		s, err := w.LeggiTutto()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	s := leggi(&finto.Switch{})
+	if x := []Vicino{
+		{"0/8", "SW-CORE-CON-UN-NOME-LUNGO", "Port 49", "192.0.2.8", "USW-Pro-48-PoE, 7.6.11", "02:00:00:00:00:08", []string{"LLDP", "CDP"}},
+		{"0/31", "telefono", "LAN", "192.0.2.75", "", "02:00:00:00:00:75", []string{"LLDP"}},
+		{"0/31", "", "", "", "", "02:00:00:00:00:31", []string{"LLDP"}},
+		{"3/1", "MK-SEDE", "ether1", "192.0.2.77", "MikroTik RB5009", "02:00:00:00:00:4D", []string{"MNDP"}},
+	}; !reflect.DeepEqual(s.Vicini, x) {
+		t.Errorf("vicini:\n%+v\nattesi:\n%+v", s.Vicini, x)
+	}
+	if s.Fonti[0].Trovati != 3 || s.Fonti[1] != (Fonte{"CDP", 1, true, ""}) || !strings.HasPrefix(s.Fonti[2].Nota, "2 MikroTik rispondono") {
+		t.Errorf("%+v", s.Fonti)
+	}
+	// un comando che lo switch non ha non è «nessun vicino», e il nome andato a capo si ricompone
+	s = leggi(&finto.Switch{Enterprise: true})
+	if len(s.Vicini) != 1 || s.Vicini[0].Porta != "te2" || s.Vicini[0].Nome != "SW-CORE-CON-UN-NOME-LUNGO" || s.Vicini[0].SuaPorta != "Port 50" || s.Fonti[1].Letta || s.Fonti[1].Nota == "" {
+		t.Errorf("%+v %+v", s.Vicini, s.Fonti)
+	}
+	// una riga vera dalla tabella di un USW-48-500, e un Device ID di CDP andato a capo
+	if r := righeTabella("--------- -------  --------------------  ------------------  ------------------\n0/9        19      198.51.100.7          08:00:0F:00:00:01   regDN 1179,MIT ...", 0); len(r) != 1 || r[0][1] != "19" || r[0][4] != "regDN 1179,MIT ..." {
+		t.Errorf("%q", r)
+	}
+	if r := righeTabella("------------------ ----------- ----\nSW-A-86.company.\nl.com              gi48        2\n", 1); len(r) != 1 || r[0][0] != "SW-A-86.company.l.com" {
+		t.Errorf("%q", r)
+	}
+}
+
+func TestAnnuncioMNDP(t *testing.T) {
+	d := "\x00\x00\x00\x01" + "\x00\x01\x00\x06\x02\x00\x00\x00\x00\x4d" + "\x00\x05\x00\x02MK" + "\x00\x08\x00\x08MikroTik" + "\x00\x0c\x00\x06RB5009" + "\x00\x10\x00\x06ether1" + "\x00\x11\x00\x04\xc0\x00\x02\x4d"
+	v, ok := annuncioMNDP([]byte(d))
+	if !ok || !reflect.DeepEqual(v, Vicino{Nome: "MK", MAC: "02:00:00:00:00:4D", SuaPorta: "ether1", Indirizzo: "192.0.2.77", Modello: "MikroTik RB5009"}) {
+		t.Errorf("%+v", v)
+	}
+	for i := range d { // tagliato in qualunque punto non deve rompersi; la richiesta di quattro zeri non è un annuncio
+		annuncioMNDP([]byte(d[:i]))
+	}
+	if _, ok := annuncioMNDP(make([]byte, 4)); ok {
+		t.Error("la richiesta presa per un annuncio")
 	}
 }
 

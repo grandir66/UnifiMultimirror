@@ -33,7 +33,8 @@ type Switch struct {
 	client   *ssh.Client
 	in       io.WriteCloser
 	dati     chan []byte
-	quiete   time.Duration // silenzio dopo il quale si guarda se è arrivato il prompt
+	quiete   time.Duration                             // silenzio dopo il quale si guarda se è arrivato il prompt
+	traccia  func(comando, risposta string, err error) // le risposte sui vicini, per il rapporto
 }
 
 // Apri entra nello switch e si ferma nella riga di comando con i permessi per configurare.

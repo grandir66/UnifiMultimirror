@@ -45,6 +45,8 @@ type Stato struct {
 	Porte    []*Porta `json:"porte"`
 	Gruppi   []Gruppo `json:"gruppi"`
 	Sessione Sessione `json:"sessione"`
+	Vicini   []Vicino `json:"vicini"` // solo dopo LeggiVicini
+	Fonti    []Fonte  `json:"fonti"`
 }
 
 func (s *Stato) porta(id string) *Porta {

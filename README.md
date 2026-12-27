@@ -7,6 +7,8 @@ App con finestra per Mac, e un file solo per Linux (la pagina si apre nel browse
 
 - **Elenco degli switch**, con lo stato del mirror; password nel Portachiavi del Mac, su Linux si scrive ogni volta.
 - **Tabella delle porte**: spunti quelle da copiare, scegli quella che riceve, vedi i comandi prima di mandarli.
+- **Chi c'è dietro ogni porta**: nome, porta e indirizzo degli apparati che si annunciano con LLDP, CDP o MNDP (MikroTik).
+  MNDP lo sente il computer, non lo switch: si vedono solo i MikroTik delle reti a cui il computer è collegato.
 - **Applica** scrive, rilegge lo switch e dice «Mirror attivo» solo se combacia.
 - **Configurazioni salvate** con un nome, per ogni switch; elenco intero esportabile e importabile (senza password).
 - **Mantieni in automatico**: il controller cancella il mirror quando riscrive la configurazione dello switch. A

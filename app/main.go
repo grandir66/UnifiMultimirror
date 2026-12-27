@@ -347,7 +347,7 @@ type letto struct {
 }
 
 func (a *app) finisci(v motore.Voce, w *motore.Switch, q richiesta) (*letto, error) {
-	s, err := w.Leggi()
+	s, err := w.LeggiTutto()
 	if err != nil {
 		return nil, err
 	}
@@ -451,6 +451,9 @@ func (a *app) applica(q richiesta) (any, error) {
 		return nil, err
 	}
 	a.Lock()
+	if x := a.letti[v.Indirizzo]; x != nil { // scrivere un mirror non cambia chi è collegato
+		e.Stato.Vicini, e.Stato.Fonti = x.Vicini, x.Fonti
+	}
 	a.letti[v.Indirizzo] = e.Stato
 	a.Unlock()
 	if !e.OK {

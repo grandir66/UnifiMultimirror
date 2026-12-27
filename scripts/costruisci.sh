@@ -28,7 +28,7 @@ if [ "$(uname)" = Darwin ]; then
 <key>CFBundleName</key><string>UnifiMultimirror</string><key>CFBundleIdentifier</key><string>io.github.grandir66.unifimultimirror</string>
 <key>CFBundleExecutable</key><string>UnifiMultimirror</string><key>CFBundleIconFile</key><string>icona</string>
 <key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>$VER</string>
-<key>NSLocalNetworkUsageDescription</key><string>Serve per collegarsi agli switch.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Serve per collegarsi agli switch e per sentire i MikroTik della rete.</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string><key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
