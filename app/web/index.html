@@ -136,17 +136,17 @@ function centro(){const c=$("#centro"),v=voce(),x=visti[scelto],alto=$("#porte")
  const s=x.stato,caduto=!(s.sessione.destinazione||s.sessione.sorgenti?.length)
  const nota=v.mirror&&x.differenze?.length?e("div.nota.male.f",{},e("div.g",{},e("b",{},caduto?"▲ Sullo switch non c'è più il mirror":"▲ Il mirror sullo switch è diverso dall'ultimo applicato"),e("div",{},caduto?"Ultimo applicato: "+riassunto(v.mirror)+", il "+quando(v.applicato):x.differenze.join("; "))),e("button",{onclick:()=>applica(v.mirror)},"Riapplica")):null
  const cc=e("input.g",{type:"search",value:cerca,placeholder:"Cerca porta, descrizione o apparato","aria-label":"Cerca porta, descrizione o apparato",oninput:()=>{cerca=cc.value;righe()}})
- const accese=[...s.porte.filter(p=>p.accesa&&!p.gruppo),...(s.gruppi||[]).filter(g=>g.acceso)].map(p=>p.id)
+ const accese=[...s.porte.filter(p=>p.accesa&&!(s.gruppi||[]).some(g=>g.id==p.gruppo)),...(s.gruppi||[]).filter(g=>g.acceso)].map(p=>p.id)
  // chi si annuncia su ogni porta: una riga per apparato, le stesse righe in ogni colonna
  const vicini={};for(const y of s.vicini||[])(vicini[y.porta]??=[]).push(y)
- const chi=y=>y.nome||y.indirizzo||y.mac,cerco=p=>(p.id+" "+p.descrizione+" "+(vicini[p.id]||[]).map(y=>[y.nome,y.indirizzo,y.mac,y.modello].join(" ")).join(" ")).toLowerCase()
+ const chi=y=>y.nome||y.indirizzo||y.mac,cerco=p=>((p.numero||"")+" "+p.id+" "+p.descrizione+" "+(vicini[p.id]||[]).map(y=>[y.nome,y.indirizzo,y.mac,y.modello].join(" ")).join(" ")).toLowerCase()
  const cella=(p,f,altri)=>{const t=vicini[p.id]||[];return e("td.v",{},t.slice(0,t.length>4?3:4).map(y=>e("div",{title:[chi(y),y.modello,y.indirizzo,y.mac,y.da[0]=="MNDP"&&"L'annuncio MNDP attraversa gli switch: può essercene un altro in mezzo."].filter(Boolean).join("\n")},f(y))),t.length>4?e("div.m",{title:t.slice(3).map(chi).join("\n")},altri?"e altri "+(t.length-3):""):null)}
  const visto=y=>y.da.join(", ")
  const fonti=(s.fonti||[]).map(f=>e("small",{title:f.nota||"",style:"white-space:nowrap"},f.letta?f.nome+": "+f.trovati:f.assente?f.nome+": non previsto":"▲ "+f.nome+": non letto"))
  const tb=e("tbody"),cambia=()=>{esito=null;righe();destra()}
  function righe(){const q=cerca.toLowerCase(),tutte=[...s.porte,...(s.gruppi||[]).filter(g=>g.membri?.length||g.acceso||sel.sorgenti.has(g.id)).map(g=>({id:g.id,descrizione:"Gruppo "+g.nome+(g.membri?.length?": "+g.membri.join(", "):", vuoto"),accesa:g.acceso,eGruppo:true}))]
   tb.replaceChildren(...tutte.filter(p=>cerco(p).includes(q)).map(p=>{const d=sel.destinazione==p.id,a=sel.sorgenti.has(p.id)
-   return e("tr"+(d?".dst":a?".src":p.accesa?"":".giu"),{},e("td",{},e("b",{},p.id)),e("td.d",{},p.descrizione||""),cella(p,y=>chi(y)+(y.da[0]=="MNDP"?" (non diretto?)":""),true),cella(p,y=>y.sua_porta),e("td",{},p.spenta?"✕ Disattivata":p.accesa?"● Accesa":"○ Spenta"),e("td",{},p.velocita||""),e("td",{},p.eGruppo?"":String(p.vlan)),e("td",{},p.gruppo||""),cella(p,y=>y.indirizzo),cella(p,visto),e("td",{},p.mezzo||""),e("td",{},p.tagged?.length?intervalli(p.tagged):""),
+   return e("tr"+(d?".dst":a?".src":p.accesa?"":".giu"),{},e("td",{},e("b",{},p.numero||p.id),p.numero?" "+p.id:""),e("td.d",{},p.descrizione||""),cella(p,y=>chi(y)+(y.da[0]=="MNDP"?" (non diretto?)":""),true),cella(p,y=>y.sua_porta),e("td",{},p.spenta?"✕ Disattivata":p.accesa?"● Accesa":"○ Spenta"),e("td",{},p.velocita||""),e("td",{},p.eGruppo?"":String(p.vlan)),e("td",{},p.gruppo||""),cella(p,y=>y.indirizzo),cella(p,visto),e("td",{},p.mezzo||""),e("td",{},p.tagged?.length?intervalli(p.tagged):""),
     e("td.c.fz.p",{},d?"":e("input",{type:"checkbox",checked:a,"aria-label":"Copia "+p.id,onchange:x=>{x.target.checked?sel.sorgenti.add(p.id):sel.sorgenti.delete(p.id);cambia()}})),
     e("td.c.fz",{},p.eGruppo?"":e("input",{type:"radio",name:"riceve",checked:d,"aria-label":"Riceve "+p.id,onchange:()=>{sel.destinazione=p.id;sel.sorgenti.delete(p.id);cambia()}})))}))}
  righe()

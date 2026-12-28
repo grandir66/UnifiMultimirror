@@ -21,6 +21,8 @@ const (
 	// con «show monitor session 1».
 	// Trappola (20/11/2026): qui «comando ?» più Invio esegue il comando. Il programma non usa mai «?».
 	Enterprise Dialetto = "enterprise"
+	// ProMax: USW Pro Max, porte «gi1», «tw3» e «te1». Vedi promax.go.
+	ProMax Dialetto = "promax"
 )
 
 // prefissi delle porte Enterprise, nell'ordine in cui si mostrano.
@@ -42,6 +44,9 @@ var (
 func rileva(runningConfig string) Dialetto {
 	if reEnterprise.MatchString(runningConfig) {
 		return Enterprise
+	}
+	if reProMax.MatchString(runningConfig) {
+		return ProMax
 	}
 	return EdgeSwitch
 }
@@ -162,6 +167,9 @@ func Comandi(s *Stato, m Mirror) ([]string, error) {
 	}
 	if slices.Contains(sorgenti, m.Destinazione) {
 		return nil, fmt.Errorf("la porta %s non può essere sorgente e destinazione insieme", m.Destinazione)
+	}
+	if s.Dialetto == ProMax {
+		return comandiProMax(s, m.Destinazione, sorgenti)
 	}
 	var c []string
 	if s.Dialetto == Enterprise {

@@ -10,6 +10,7 @@ import (
 // Porta è una porta fisica dello switch.
 type Porta struct {
 	ID          string `json:"id"`
+	Numero      int    `json:"numero"` // quello scritto sullo switch, se il nome non lo dice (Pro Max)
 	Descrizione string `json:"descrizione"`
 	Accesa      bool   `json:"accesa"`
 	Velocita    string `json:"velocita"`
@@ -33,7 +34,8 @@ type Sessione struct {
 	Destinazione string   `json:"destinazione"`
 	Sorgenti     []string `json:"sorgenti"`
 	Attiva       bool     `json:"attiva"`
-	Network      bool     `json:"network"` // solo Enterprise
+	Network      bool     `json:"network"`       // solo Enterprise
+	UnaDirezione bool     `json:"una_direzione"` // solo Pro Max: qualche porta si copia solo in entrata o in uscita
 }
 
 // Stato è tutto ciò che si è letto dallo switch.
@@ -47,6 +49,17 @@ type Stato struct {
 	Sessione Sessione `json:"sessione"`
 	Vicini   []Vicino `json:"vicini"` // solo dopo LeggiVicini
 	Fonti    []Fonte  `json:"fonti"`
+}
+
+func (s *Stato) ordina() {
+	slices.SortFunc(s.Porte, func(a, b *Porta) int {
+		x, y := chiavePorta(a.ID)
+		z, k := chiavePorta(b.ID)
+		if x != z {
+			return x - z
+		}
+		return y - k
+	})
 }
 
 func (s *Stato) porta(id string) *Porta {

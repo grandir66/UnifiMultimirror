@@ -54,8 +54,11 @@ func (w *Switch) LeggiVicini(s *Stato, mikrotik []Vicino, errMNDP error) {
 	s.Vicini, s.Fonti = nil, nil
 	w.quiete = 100 * time.Millisecond // tanti comandi brevi
 	pagine, lldp, cdp, tabella := "terminal length 0", w.lldpEdge, w.cdpEdge, "show mac-addr-table"
-	if s.Dialetto == Enterprise {
+	switch s.Dialetto {
+	case Enterprise:
 		pagine, lldp, cdp, tabella = "terminal datadump", w.lldpEnterprise, w.cdpEnterprise, "show mac address-table"
+	case ProMax:
+		lldp, cdp, tabella = w.lldpProMax, w.cdpEnterprise, ""
 	}
 	w.comando(pagine, 5*time.Second) // toglie le pagine per questo collegamento; se non lo capisce si girano come sempre
 	for _, f := range []struct {
@@ -64,6 +67,9 @@ func (w *Switch) LeggiVicini(s *Stato, mikrotik []Vicino, errMNDP error) {
 	}{{"LLDP", lldp}, {"CDP", cdp}, {"MNDP", func() ([]Vicino, error) {
 		if errMNDP != nil || len(mikrotik) == 0 {
 			return nil, errMNDP
+		}
+		if tabella == "" {
+			return abbina(mikrotik, w.tabellaProMax(s)), nil
 		}
 		t, err := w.chiedi(tabella, time.Minute)
 		return abbina(mikrotik, t), err

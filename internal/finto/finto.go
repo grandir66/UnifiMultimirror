@@ -34,7 +34,7 @@ type Switch struct {
 	Conf       string // running-config al posto di quella di prova
 	Stato      string // idem per lo stato delle porte
 	SenzaCLI   bool   // resta nella shell: nessun comando esiste
-	ProMax     bool   // «enable» non esiste, e per girare pagina serve anche Invio
+	ProMax     bool   // terza riga di comando: vedi promax.go
 }
 
 const provaEdge = `!System Description "USW-Pro-Aggregation, 7.1.26, Linux 4.4.153"
@@ -212,8 +212,8 @@ func (f *Switch) rispondi(c string) string {
 	if x, ok := strings.CutPrefix(c, "show lldp remote-device detail "); ok {
 		return lldpDettaglio[x]
 	}
-	if f.ProMax && (c == "enable" || c == "terminal length 0") {
-		return "Unknown command"
+	if f.ProMax {
+		return f.rispondiProMax(c)
 	}
 	switch c {
 	case "show lldp remote-device all", "show isdp neighbors detail", "show mac-addr-table":
@@ -327,12 +327,22 @@ func (f *Switch) riga(ch ssh.Channel) {
 	prompt := "SW-PROVA# "
 	fmt.Fprint(ch, "\r\n\x1b[1mBusyBox\x1b[0m\r\n"+prompt)
 	in := bufio.NewReader(ch)
+	intero := false
 	for {
 		c, err := in.ReadString('\n')
 		if err != nil {
 			return
 		}
 		c = strings.TrimSpace(c)
+		if f.ProMax {
+			intero = intero || c == "terminal length 0"
+			switch c {
+			case shellPorte, shellMAC, "info":
+				intero = true // la shell non divide in pagine
+			case "cli":
+				intero = false
+			}
+		}
 		switch c {
 		case "cli":
 			if !f.Enterprise && !f.SenzaCLI && !f.ProMax {
@@ -345,10 +355,14 @@ func (f *Switch) riga(ch ssh.Channel) {
 		case "configure":
 			if prompt = "(UBNT) (Config)#"; f.Enterprise {
 				prompt = "SW-ENT(config)# "
+			} else if f.ProMax {
+				prompt = "SW-MAX(config)# "
 			}
 		case "exit", "end":
 			if prompt = "(UBNT) #"; f.Enterprise {
 				prompt = "SW-ENT# "
+			} else if f.ProMax {
+				prompt = "SW-MAX# "
 			}
 		}
 		fmt.Fprint(ch, c+"\r\n")
@@ -358,17 +372,14 @@ func (f *Switch) riga(ch ssh.Channel) {
 				break
 			}
 			fmt.Fprint(ch, r+"\r\n")
-			if i%10 == 9 && i < len(righe)-1 { // fine pagina: aspetta lo spazio
+			if i%10 == 9 && i < len(righe)-1 && !intero { // fine pagina: aspetta lo spazio
 				avviso := "--More-- or (q)uit"
 				if f.Enterprise {
 					avviso = "More: <space>,  Quit: q or CTRL+Z, One line: <return> "
 				}
 				fmt.Fprint(ch, avviso)
-				if b, _ := in.ReadByte(); b != ' ' {
+				if b, _ := in.ReadByte(); b != ' ' || f.ProMax { // il Pro Max resta fermo
 					return
-				}
-				if f.ProMax {
-					in.ReadString('\n')
 				}
 				fmt.Fprint(ch, "\r"+strings.Repeat(" ", len(avviso))+"\r")
 			}

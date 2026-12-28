@@ -1,6 +1,7 @@
 package motore
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -34,7 +35,7 @@ type Switch struct {
 	in       io.WriteCloser
 	dati     chan []byte
 	quiete   time.Duration                             // silenzio dopo il quale si guarda se è arrivato il prompt
-	proMax   bool                                      // riga di comando dei Pro Max: vedi apriRiga
+	shell    map[string]string                         // risposte prese prima della riga di comando: vedi daShell
 	traccia  func(comando, risposta string, err error) // le risposte sui vicini, per il rapporto
 }
 
@@ -129,6 +130,9 @@ func (w *Switch) apriRiga() error {
 	if _, err := w.apriTerminale(); err != nil {
 		return err
 	}
+	if err := w.daShell(); err != nil {
+		return err
+	}
 	// Sull'Enterprise «cli» può non esistere: conta solo che dopo «enable» il prompt finisca con «#».
 	var r string
 	for _, c := range []string{"cli", "enable"} {
@@ -137,9 +141,7 @@ func (w *Switch) apriRiga() error {
 			return err
 		}
 	}
-	// I Pro Max hanno una terza riga di comando, in cui si è già dove porta «enable». Alla fine della prima pagina
-	// si ferma e non basta lo spazio (28/12/2026): si chiede di non dividere in pagine.
-	if w.proMax = strings.Contains(r, "Unknown command"); w.proMax {
+	if strings.Contains(r, "Unknown command") { // Pro Max: alla fine della prima pagina si ferma, e lo spazio non basta
 		if _, err := w.comando("terminal length 0", 10*time.Second); err != nil {
 			return err
 		}
@@ -168,8 +170,6 @@ var (
 func (w *Switch) aspetta(max time.Duration) (string, error) {
 	var b []byte
 	visto := 0 // fin qui le pagine sono già state girate
-	var girata time.Time
-	invii := 0
 	fine := time.After(max)
 	for {
 		select {
@@ -181,15 +181,8 @@ func (w *Switch) aspetta(max time.Duration) (string, error) {
 		case <-time.After(w.quiete):
 			coda := reANSI.ReplaceAllString(string(b[visto:]), "")
 			if rePagina.MatchString(coda) {
-				visto, girata, invii = len(b), time.Now(), 0
+				visto = len(b)
 				if _, err := io.WriteString(w.in, " "); err != nil {
-					return pulisci(b), err
-				}
-				continue
-			}
-			if w.proMax && strings.TrimSpace(coda) == "" && !girata.IsZero() && invii == 0 && time.Since(girata) > 2*time.Second {
-				invii++ // lo spazio non è bastato: serve anche Invio
-				if _, err := io.WriteString(w.in, "\n"); err != nil {
 					return pulisci(b), err
 				}
 				continue
@@ -237,7 +230,12 @@ func (w *Switch) Leggi() (*Stato, error) {
 		return nil, err
 	}
 	s := &Stato{Dialetto: rileva(conf)}
-	if s.Dialetto == Enterprise {
+	switch s.Dialetto {
+	case ProMax:
+		if err := w.leggiProMax(s, conf); err != nil {
+			return nil, err
+		}
+	case Enterprise:
 		s.leggiConfigEnterprise(conf)
 		st, err := w.comando("show interface status", 20*time.Second)
 		if err != nil {
@@ -249,7 +247,7 @@ func (w *Switch) Leggi() (*Stato, error) {
 			return nil, err
 		}
 		s.leggiSessioneEnterprise(se)
-	} else {
+	default:
 		s.leggiConfigEdge(conf)
 		st, err := w.comando("show interfaces status all", 20*time.Second)
 		if err != nil {
@@ -265,14 +263,8 @@ func (w *Switch) Leggi() (*Stato, error) {
 	if len(s.Porte) == 0 {
 		return nil, errors.New("lo switch risponde ma non si riconosce nessuna porta")
 	}
-	slices.SortFunc(s.Porte, func(a, b *Porta) int {
-		x, y := chiavePorta(a.ID)
-		z, k := chiavePorta(b.ID)
-		if x != z {
-			return x - z
-		}
-		return y - k
-	})
+	s.ordina()
+	s.Modello = cmp.Or(s.Modello, w.info("Model")) // Enterprise e Pro Max non lo scrivono nella running-config
 	return s, nil
 }
 
@@ -284,7 +276,7 @@ type Esito struct {
 	Stato     *Stato   `json:"stato"`     // riletto dopo; assente se la rilettura non è riuscita
 }
 
-var reErrore = regexp.MustCompile(`(?i)^\^|^% |invalid input|error|failed|incomplete command|unrecognized command|not allowed`)
+var reErrore = regexp.MustCompile(`(?i)^\^|^% |invalid input|error|failed|incomplete command|unrecognized command|unknown command|ambiguous command|not allowed`)
 
 func rifiuto(risposta, comando string) string {
 	for i, r := range strings.Split(risposta, "\n") {
@@ -370,6 +362,9 @@ func Differenze(s *Stato, m Mirror) []string {
 	}
 	if !x.Attiva {
 		r = append(r, "il mirror è scritto ma non attivo")
+	}
+	if x.UnaDirezione {
+		r = append(r, "su alcune porte si copia una sola direzione")
 	}
 	if s.Dialetto == Enterprise && !x.Network {
 		r = append(r, "la destinazione non è in modalità network: l'apparato collegato può restare isolato")

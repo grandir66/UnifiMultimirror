@@ -11,10 +11,13 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
   dove lo switch non ha il comando, «non letto» solo se qualcosa va storto. La password si salva anche se poi la lettura
   non riesce, così non va riscritta a ogni prova.
 - **Pro Max: configurazione ferma alla prima pagina** (0.3.1). Ha una riga di comando diversa dalle altre due: l'app chiede di
-  non dividere in pagine e, se non basta, gira pagina con Invio. Se si ferma ancora, l'errore dice su quale testo. Provato
-  solo con lo switch finto. Il rapporto legge la configurazione per ultima, così un blocco non nasconde le altre risposte.
+  non dividere in pagine. Se si ferma ancora, l'errore dice su quale testo. Il rapporto legge la configurazione per ultima, così un blocco non nasconde le altre risposte.
 
 ### Aggiunto
+- **Pro Max** (0.4.0, 28/12/2026): terzo dialetto, dal primo rapporto vero. Ha comandi, nomi di porta e tabelle diversi dagli altri
+  due, quindi prima non si riconosceva nessuna porta. Accanto al nome c'è il numero scritto sullo switch (33 è `tw1`). Le
+  porte di un gruppo si copiano una per una. La scrittura è presa dai manuali della stessa famiglia e resta «mai provata»:
+  il primo «Applica» chiede conferma e vale solo se la rilettura combacia, nelle due direzioni.
 - **Chi è collegato a ogni porta** (0.3.0, 28/12/2026): colonne «Collegato a», «Sua porta», «Indirizzo»
   e «Visto con», per scegliere le porte da copiare senza indovinare. LLDP e CDP si leggono dallo switch. MNDP, l'annuncio
   di MikroTik, lo switch non lo legge: lo ascolta il computer e la porta si trova dalla tabella degli indirizzi dello

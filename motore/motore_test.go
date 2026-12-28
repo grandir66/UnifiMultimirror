@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/grandir66/UnifiMultimirror/internal/finto"
 )
@@ -138,6 +137,9 @@ func TestRapporto(t *testing.T) {
 	if r = leggi(&finto.Switch{SenzaCLI: true}); !strings.Contains(r, "-ash: cli: not found") || !strings.Contains(r, "non si riconosce nessuna porta") {
 		t.Error(r)
 	}
+	if r = leggi(&finto.Switch{ProMax: true}); !strings.Contains(r, "Tipo: promax") || !strings.Contains(r, "Porte: 7") || !strings.Contains(r, "LLDP: 3 vicini") || strings.Contains(r, "5f4dcc") {
+		t.Error(r)
+	}
 	if _, s := entra(t, &finto.Switch{Enterprise: true}); s.Provato() {
 		t.Error("l'Enterprise non è ancora provato")
 	}
@@ -193,16 +195,50 @@ func TestAnnuncioMNDP(t *testing.T) {
 	}
 }
 
-// I Pro Max fermano la pagina anche dopo lo spazio: la configurazione deve arrivare in fondo lo stesso.
-func TestPagineProMax(t *testing.T) {
+func TestProMax(t *testing.T) {
 	t.Parallel()
-	w, err := Apri(Accesso{Indirizzo: avvia(t, &finto.Switch{ProMax: true, Conf: strings.Repeat("!\n", 24) + "ultima riga\n"}), Utente: "admin", Password: "giusta"})
-	if err != nil {
-		t.Fatal(err)
+	w, s := entra(t, &finto.Switch{ProMax: true})
+	if s.Dialetto != ProMax || s.Nome != "SW-MAX" || s.Modello != "USW-Pro-Max-48-PoE" || s.Firmware != "7.6.11" || len(s.Porte) != 7 || s.Provato() || s.Sessione.Attiva {
+		t.Fatalf("lettura: %+v", s)
 	}
-	defer w.Chiudi()
-	if r, err := w.comando("show running-config", 20*time.Second); err != nil || !w.proMax || !strings.Contains(r, "ultima riga") {
-		t.Errorf("%q %v", r, err)
+	// le porte della shell hanno un numero, quelle della configurazione un nome: la 4 è «tw1»
+	if p := *s.porta("tw1"); p.Numero != 4 || !p.Accesa || p.Velocita != "2.5G" || p.VLAN != 5 || p.Descrizione != "ufficio" || !reflect.DeepEqual(p.Tagged, []int{2, 3, 4, 70}) {
+		t.Errorf("tw1: %+v", p)
+	}
+	if p := s.porta("gi1"); p.Velocita != "100M" || p.VLAN != 70 || s.porta("gi2").Accesa || s.porta("gi2").Spenta || !s.porta("gi3").Spenta || s.porta("te2").Gruppo != "lag1" {
+		t.Errorf("gi1: %+v", p)
+	}
+	if _, err := Comandi(s, Mirror{"te1", []string{"gi1"}}); err == nil {
+		t.Error("una porta di un gruppo non può ricevere")
+	}
+	c, err := Comandi(s, Mirror{"te3", []string{"tw1", "gi3", "te2", "gi1", "gi2"}})
+	if err != nil || !reflect.DeepEqual(c, []string{"no mirror session 1", "mirror session 1 destination interface te3", "mirror session 1 source interfaces gi1-3,tw1,te2 both"}) {
+		t.Fatalf("%q %v", c, err)
+	}
+	e, err := w.Applica(s, Mirror{"te3", []string{"gi1", "gi2", "gi3", "tw1", "te2"}})
+	if err != nil || !e.OK || e.Stato.Sessione.Destinazione != "te3" || len(e.Stato.Sessione.Sorgenti) != 5 {
+		t.Fatalf("applica: %+v %v", e, err)
+	}
+	w.LeggiVicini(s, []Vicino{{Nome: "MK", MAC: "02:00:00:00:00:4D"}}, nil)
+	if len(s.Vicini) != 4 || s.Vicini[0].Indirizzo != "192.0.2.21" || s.Vicini[1].Nome != "PC-PROVA" || s.Vicini[2].SuaPorta != "Port 5" || s.Vicini[3].Porta != "tw1" || !s.Fonti[1].Assente {
+		t.Errorf("%+v %+v", s.Vicini, s.Fonti)
+	}
+}
+
+func TestProMaxNonDiceRiuscito(t *testing.T) {
+	t.Parallel()
+	for _, f := range []*finto.Switch{{ProMax: true, Rifiuta: "gi1"}, {ProMax: true, Perde: "tw1"}} {
+		w, s := entra(t, f)
+		if e, err := w.Applica(s, Mirror{"te3", []string{"gi1", "tw1"}}); err != nil || e.OK || len(e.Problemi) == 0 {
+			t.Errorf("%+v %v", e, err)
+		}
+	}
+	// la forma di una sessione configurata è presa dai manuali: se è un'altra vale la running-config
+	s := &Stato{}
+	s.leggiConfigProMax("mirror session 1 destination interface te3\nmirror session 1 source interfaces gi1-3,te1 both\n")
+	s.leggiSessioneProMax("Session 1 Configuration\nqualcosa di diverso\n")
+	if !s.Sessione.Attiva || s.Sessione.Destinazione != "te3" || len(s.Sessione.Sorgenti) != 4 {
+		t.Errorf("%+v", s.Sessione)
 	}
 }
 

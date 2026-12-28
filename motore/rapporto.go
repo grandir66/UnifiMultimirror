@@ -24,11 +24,11 @@ func (s *Stato) Provato() bool {
 // comandiRapporto leggono e basta. Mai «?»: sull'Enterprise eseguirebbe il comando.
 var comandiRapporto = []string{
 	// la shell di partenza, prima della riga di comando
-	"info", "which cli swctrl telnet", "swctrl", "swctrl port show", "swctrl lldp show", "swctrl mac show", "swctrl mirror show",
+	shellInfo, "which cli swctrl telnet", "swctrl", shellPorte, "swctrl lldp show", shellMAC,
 	"cli", "enable", "show version",
 	"show interfaces status all", "show interface status", "show port-channel brief", "show monitor session 1",
 	"show lldp neighbors", "show cdp neighbors", "show lldp remote-device all", "show isdp neighbors detail",
-	"terminal length 0", "show interfaces status", "show mirror", "show lag", "show lldp neighbor", "show vlan",
+	"terminal length 0", "show mirror", "show lag", "show lldp neighbor", "show vlan",
 	confLetta, // per ultima: se s'interrompe non si va avanti
 }
 
@@ -85,10 +85,12 @@ func Rapporto(a Accesso) (string, error) {
 	r, err := w.apriTerminale()
 	scrivi("Appena entrati", "", r, err)
 	muti := 0
+	w.shell = map[string]string{}
 	for _, c := range comandiRapporto {
 		r, err := w.comando(c, map[bool]time.Duration{true: 60 * time.Second, false: 10 * time.Second}[c == confLetta])
 		scrivi(c, c, r, err)
 		if err == nil {
+			w.shell[c] = r
 			muti = 0
 			continue
 		}
