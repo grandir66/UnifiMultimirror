@@ -47,7 +47,7 @@ Esce con 0 se il mirror è a posto o è stato rimesso, con 1 se qualcosa non va,
 | Porte | `0/1`, gruppi `3/1` | `tw1`, `te1` | `gi1`, `tw1`, `te1` |
 | Provata | su due veri, firmware 7.1.26 e 7.6.11 | con uno switch finto | lettura su uno vero (7.6.11), scrittura solo con uno finto |
 
-L'app riconosce il tipo da sola. Su un EdgeSwitch manda:
+Il dettaglio per modello è in [`docs/modelli.md`](docs/modelli.md). L'app riconosce il tipo da sola. Su un EdgeSwitch manda:
 
 ```
 no monitor session 1
@@ -75,8 +75,10 @@ mirror session 1 source interfaces gi1-9,tw3 both
 - `mac/`: la finestra per Mac.
 - `internal/finto`: lo switch finto delle prove. Si lanciano con `go test ./...`.
 
-Fino al 27/12/2026 era un programma in Python: è nella storia di git.
+## Contribuire
+
+Il contributo più utile è un rapporto di lettura da un modello non ancora provato: vedi [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Licenza
 
-MIT
+[MIT](LICENSE). Progetto indipendente, non affiliato a Ubiquiti. UniFi ed EdgeSwitch sono marchi di Ubiquiti Inc.

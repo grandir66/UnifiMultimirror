@@ -14,6 +14,7 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
   non dividere in pagine. Se si ferma ancora, l'errore dice su quale testo. Il rapporto legge la configurazione per ultima, così un blocco non nasconde le altre risposte.
 
 ### Aggiunto
+- **Pubblicazione open source**: licenza MIT in `LICENSE`, `CONTRIBUTING.md` e tabella dei modelli in `docs/modelli.md`.
 - **USW-Pro-48-PoE tra i modelli provati** (0.5.1, 28/12/2026): il primo «Applica» non chiede più conferma, perché il traffico è stato
   visto arrivare sull'apparato collegato alla porta di destinazione.
 - **Schema dello switch** (0.5.0, 28/12/2026). Sopra la tabella, le porte come sul frontale con
@@ -42,7 +43,7 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
   programma solo senza `.venv`. Dice «riuscito» solo se la rilettura combacia, espande gli intervalli di porte, ricorda più
   switch, controlla che la chiave dello switch non sia cambiata e tiene la password nel Portachiavi. Provato con uno switch
   finto, non ancora su uno vero.
-- **Dialetto Enterprise** (20/11/2026, `dialetti.py`): gli USW Enterprise (USW-Enterprise-8) hanno una CLI di tipo
+- **Dialetto Enterprise** (20/11/2026, `dialetti.py`): gli USW Enterprise hanno una CLI di tipo
   Cisco, porte `tw1-8`/`te1-2`, niente `monitor session 1 mode`, e la sessione non compare nella running-config.
   La TUI riconosce il dialetto dalla running-config, legge porte e sessione, manda i comandi giusti (destinazione
   `network`, così l'apparato collegato resta gestibile) e verifica con `show monitor session 1`. Anche gli script

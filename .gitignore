@@ -41,8 +41,10 @@ Thumbs.db
 .ssh_key
 config.json
 old_config.json
-generated/*
-!generated/.gitkeep
+
+# Appunti di lavoro locali: contengono dettagli di reti vere
+TASKS.md
+UnifiMultimirror-rapporto-*.txt
 
 # Logs
 *.log
@@ -74,3 +76,4 @@ backups/
 .venv/
 .claude/settings.local.json
 .claude/worktrees/
+generated/
