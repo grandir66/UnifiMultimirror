@@ -5,6 +5,7 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 ## [Non rilasciato]
 
 ### Corretto
+- **Elenco dei moduli Go**: `golang.org/x/crypto` era segnato come indiretto e mancava `golang.org/x/sys`. Le versioni usate non cambiano.
 - **Primo giro sul 48 PoE vero e sul Pro Max** (0.3.1, 28/12/2026). Velocità e collegamento erano vuoti, perché questo switch
   scrive «1000 Full» dove l'aggregator scrive «1G Full». I gruppi vuoti non riempiono più la tabella. Le colonne utili a
   scegliere stanno tutte in una finestra da 1600; in fondo restano collegamento e VLAN con etichetta. CDP è «non previsto»
@@ -14,6 +15,8 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
   non dividere in pagine. Se si ferma ancora, l'errore dice su quale testo. Il rapporto legge la configurazione per ultima, così un blocco non nasconde le altre risposte.
 
 ### Aggiunto
+- **Controllo del repository e dei moduli** (`go run ./strumenti/controlla`): segnala dati interni nei file e nella storia, copia separata
+  da GitHub, moduli Go alterati, ritirati, vecchi o con vulnerabilità note. Un controllo che non riesce risulta «non controllato».
 - **Pubblicazione open source**: licenza MIT in `LICENSE`, `CONTRIBUTING.md` e tabella dei modelli in `docs/modelli.md`.
 - **USW-Pro-48-PoE tra i modelli provati** (0.5.1, 28/12/2026): il primo «Applica» non chiede più conferma, perché il traffico è stato
   visto arrivare sull'apparato collegato alla porta di destinazione.

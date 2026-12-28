@@ -74,6 +74,21 @@ mirror session 1 source interfaces gi1-9,tw3 both
 - `app/`: server locale su `127.0.0.1` con la pagina, e il comando `mantieni`.
 - `mac/`: la finestra per Mac.
 - `internal/finto`: lo switch finto delle prove. Si lanciano con `go test ./...`.
+- `strumenti/controlla`: cerca le anomalie del repository e dei moduli Go, vedi sotto.
+
+## Controllo del repository e dei moduli
+
+```bash
+go run ./strumenti/controlla
+```
+
+Legge soltanto e dice, voce per voce, «A POSTO», «AVVISO», «ANOMALIA» o «NON CONTROLLATO»:
+
+- **Repository**: indirizzi, posta, chiavi e nomi di switch veri nei file e nella storia di git (i nomi li prende dall'elenco
+  dell'app su questo computer, altre parole con `--parole file`); file ignorati ma pubblicati; storia separata da GitHub; changelog.
+- **Moduli Go**: elenco non in ordine, contenuto diverso dall'originale, versioni ritirate o vecchie, vulnerabilità note.
+
+I dati trovati escono coperti. Serve la rete; le vulnerabilità vengono da `vuln.go.dev`.
 
 ## Contribuire
 

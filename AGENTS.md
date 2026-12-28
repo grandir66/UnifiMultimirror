@@ -10,3 +10,4 @@ costruzione e uso nel `README.md`, architettura e trappole in `CONTEXT.md`.
 - Gli appunti di lavoro stanno in `TASKS.md`, che resta locale e fuori da git.
 - Un modello entra in `provati` solo quando «Applica» è riuscito su uno vero e il traffico è arrivato alla destinazione.
 - Dopo ogni modifica: `go test ./...` verde e `CHANGELOG.md` aggiornato.
+- Prima di ogni push: `go run ./strumenti/controlla` senza anomalie.
