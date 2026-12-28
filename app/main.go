@@ -347,6 +347,12 @@ type letto struct {
 }
 
 func (a *app) finisci(v motore.Voce, w *motore.Switch, q richiesta) (*letto, error) {
+	r := &letto{}
+	if q.Salva && q.Password != "" { // la password è giusta anche se poi la lettura non riesce
+		if err := motore.SalvaPassword(v.Indirizzo, v.Utente, q.Password); err != nil {
+			r.Avviso = err.Error()
+		}
+	}
 	s, err := w.LeggiTutto()
 	if err != nil {
 		return nil, err
@@ -354,14 +360,9 @@ func (a *app) finisci(v motore.Voce, w *motore.Switch, q richiesta) (*letto, err
 	a.Lock()
 	a.letti[v.Indirizzo] = s
 	a.Unlock()
-	r := &letto{Stato: s}
+	r.Stato = s
 	if v.Mirror != nil {
 		r.Differenze = motore.Differenze(s, *v.Mirror)
-	}
-	if q.Salva && q.Password != "" {
-		if err := motore.SalvaPassword(v.Indirizzo, v.Utente, q.Password); err != nil {
-			r.Avviso = err.Error()
-		}
 	}
 	return r, nil
 }

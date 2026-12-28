@@ -23,10 +23,13 @@ func (s *Stato) Provato() bool {
 
 // comandiRapporto leggono e basta. Mai «?»: sull'Enterprise eseguirebbe il comando.
 var comandiRapporto = []string{
-	"info", "which cli swctrl telnet", "swctrl lldp show", // la shell di partenza, prima della riga di comando
-	"cli", "enable", "show version", confLetta,
+	// la shell di partenza, prima della riga di comando
+	"info", "which cli swctrl telnet", "swctrl", "swctrl port show", "swctrl lldp show", "swctrl mac show", "swctrl mirror show",
+	"cli", "enable", "show version",
 	"show interfaces status all", "show interface status", "show port-channel brief", "show monitor session 1",
 	"show lldp neighbors", "show cdp neighbors", "show lldp remote-device all", "show isdp neighbors detail",
+	"terminal length 0", "show interfaces status", "show mirror", "show lag", "show lldp neighbor", "show vlan",
+	confLetta, // per ultima: se s'interrompe non si va avanti
 }
 
 const (
@@ -37,7 +40,7 @@ const (
 var (
 	reSegreto = regexp.MustCompile(`(?i)passw|passphrase|secret|communit|key|token|psk|encrypt|certif|private|auth|hash|radius|tacacs|username|snmp-server (?:user|group|host|view)`)
 	// Della configurazione passano solo le righe che servono: ciò che non si riconosce resta nascosto.
-	reConfUtile = regexp.MustCompile(`^(?:!|exit$|end$|configure$|(?:no )?shutdown$|(?:interface|description|name|vlan|addport|port-channel|channel-group|lag|speed|duplex|switchport|monitor|mtu|poe|spanning-tree|lldp|hostname|snmp-server sysname|media-type)\b)`)
+	reConfUtile = regexp.MustCompile(`^(?:!|exit$|end$|configure$|(?:no )?shutdown$|(?:interface|description|name|vlan|addport|port-channel|channel-group|lag|speed|duplex|switchport|monitor|mtu|poe|spanning-tree|lldp|mirror|interfaces|hostname|snmp-server sysname|media-type)\b)`)
 	reNonCapito = regexp.MustCompile(`(?i)^(?:\^$|% ?(?:invalid|incomplete|unrecognized|ambiguous))|: not found$`)
 	reParola    = regexp.MustCompile(`^((?:no )?[a-z][a-z-]{1,19}) `)
 )
@@ -70,6 +73,9 @@ func Rapporto(a Accesso) (string, error) {
 	defer w.Chiudi()
 	var b strings.Builder
 	scrivi := func(titolo, comando, testo string, err error) {
+		if x := strings.SplitN(testo, "\n", 41); len(x) == 41 && strings.Contains(comando, "mac") {
+			testo = strings.Join(x[:40], "\n") + "\n(il resto non serve)"
+		}
 		fmt.Fprintf(&b, "\n===== %s\n%s\n", titolo, nascondi(comando, testo, a.Password))
 		if err != nil {
 			fmt.Fprintf(&b, "----- %v\n", err)
@@ -102,9 +108,6 @@ func Rapporto(a Accesso) (string, error) {
 	w.traccia = func(c, r string, err error) {
 		if slices.Contains(comandiRapporto, c) {
 			return // c'è già sopra
-		}
-		if x := strings.SplitN(r, "\n", 41); len(x) == 41 {
-			r = strings.Join(x[:40], "\n") + "\n(il resto non serve)"
 		}
 		scrivi(c, c, r, err)
 	}

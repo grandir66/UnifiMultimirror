@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/grandir66/UnifiMultimirror/internal/finto"
 )
@@ -42,12 +43,15 @@ func TestAggregator(t *testing.T) {
 	t.Parallel()
 	f := &finto.Switch{}
 	w, s := entra(t, f)
-	if s.Nome != "SW-PROVA" || s.Modello != "USW-Pro-Aggregation" || s.Dialetto != EdgeSwitch || len(s.Porte) != 4 || len(s.Gruppi) != 2 {
+	if s.Nome != "SW-PROVA" || s.Modello != "USW-Pro-Aggregation" || s.Dialetto != EdgeSwitch || len(s.Porte) != 5 || len(s.Gruppi) != 2 {
 		t.Fatalf("lettura: %+v", s)
 	}
 	p := *s.porta("0/8")
 	if p.Descrizione != "verso Magazzino" || !p.Accesa || p.VLAN != 20 || p.Velocita != "10G" || p.Mezzo != "10GBase-SR" {
 		t.Errorf("porta 0/8: %+v", p)
+	}
+	if p := s.porta("0/12"); p.Velocita != "1G" || p.Mezzo != "Copper" { // come le scrive il 48 PoE
+		t.Errorf("porta 0/12: %+v", p)
 	}
 	if p := s.porta("0/3"); !reflect.DeepEqual(p.Tagged, []int{2, 4, 5, 6, 7}) {
 		t.Errorf("VLAN: %+v", p)
@@ -158,12 +162,12 @@ func TestVicini(t *testing.T) {
 	}; !reflect.DeepEqual(s.Vicini, x) {
 		t.Errorf("vicini:\n%+v\nattesi:\n%+v", s.Vicini, x)
 	}
-	if s.Fonti[0].Trovati != 3 || s.Fonti[1] != (Fonte{"CDP", 1, true, ""}) || !strings.HasPrefix(s.Fonti[2].Nota, "2 MikroTik rispondono") {
+	if s.Fonti[0].Trovati != 3 || s.Fonti[1] != (Fonte{"CDP", 1, true, false, ""}) || !strings.HasPrefix(s.Fonti[2].Nota, "2 MikroTik rispondono") {
 		t.Errorf("%+v", s.Fonti)
 	}
 	// un comando che lo switch non ha non è «nessun vicino», e il nome andato a capo si ricompone
 	s = leggi(&finto.Switch{Enterprise: true})
-	if len(s.Vicini) != 1 || s.Vicini[0].Porta != "te2" || s.Vicini[0].Nome != "SW-CORE-CON-UN-NOME-LUNGO" || s.Vicini[0].SuaPorta != "Port 50" || s.Fonti[1].Letta || s.Fonti[1].Nota == "" {
+	if len(s.Vicini) != 1 || s.Vicini[0].Porta != "te2" || s.Vicini[0].Nome != "SW-CORE-CON-UN-NOME-LUNGO" || s.Vicini[0].SuaPorta != "Port 50" || !s.Fonti[1].Assente || s.Fonti[1].Nota == "" {
 		t.Errorf("%+v %+v", s.Vicini, s.Fonti)
 	}
 	// una riga vera dalla tabella di un USW-48-500, e un Device ID di CDP andato a capo
@@ -186,6 +190,19 @@ func TestAnnuncioMNDP(t *testing.T) {
 	}
 	if _, ok := annuncioMNDP(make([]byte, 4)); ok {
 		t.Error("la richiesta presa per un annuncio")
+	}
+}
+
+// I Pro Max fermano la pagina anche dopo lo spazio: la configurazione deve arrivare in fondo lo stesso.
+func TestPagineProMax(t *testing.T) {
+	t.Parallel()
+	w, err := Apri(Accesso{Indirizzo: avvia(t, &finto.Switch{ProMax: true, Conf: strings.Repeat("!\n", 24) + "ultima riga\n"}), Utente: "admin", Password: "giusta"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Chiudi()
+	if r, err := w.comando("show running-config", 20*time.Second); err != nil || !w.proMax || !strings.Contains(r, "ultima riga") {
+		t.Errorf("%q %v", r, err)
 	}
 }
 

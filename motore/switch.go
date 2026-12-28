@@ -34,6 +34,7 @@ type Switch struct {
 	in       io.WriteCloser
 	dati     chan []byte
 	quiete   time.Duration                             // silenzio dopo il quale si guarda se è arrivato il prompt
+	proMax   bool                                      // riga di comando dei Pro Max: vedi apriRiga
 	traccia  func(comando, risposta string, err error) // le risposte sui vicini, per il rapporto
 }
 
@@ -136,6 +137,13 @@ func (w *Switch) apriRiga() error {
 			return err
 		}
 	}
+	// I Pro Max hanno una terza riga di comando, in cui si è già dove porta «enable». Alla fine della prima pagina
+	// si ferma e non basta lo spazio (28/12/2026): si chiede di non dividere in pagine.
+	if w.proMax = strings.Contains(r, "Unknown command"); w.proMax {
+		if _, err := w.comando("terminal length 0", 10*time.Second); err != nil {
+			return err
+		}
+	}
 	if !strings.HasSuffix(strings.TrimSpace(r), "#") {
 		return errors.New("lo switch non dà i permessi per configurare (comando «enable»)")
 	}
@@ -160,6 +168,8 @@ var (
 func (w *Switch) aspetta(max time.Duration) (string, error) {
 	var b []byte
 	visto := 0 // fin qui le pagine sono già state girate
+	var girata time.Time
+	invii := 0
 	fine := time.After(max)
 	for {
 		select {
@@ -171,8 +181,15 @@ func (w *Switch) aspetta(max time.Duration) (string, error) {
 		case <-time.After(w.quiete):
 			coda := reANSI.ReplaceAllString(string(b[visto:]), "")
 			if rePagina.MatchString(coda) {
-				visto = len(b)
+				visto, girata, invii = len(b), time.Now(), 0
 				if _, err := io.WriteString(w.in, " "); err != nil {
+					return pulisci(b), err
+				}
+				continue
+			}
+			if w.proMax && strings.TrimSpace(coda) == "" && !girata.IsZero() && invii == 0 && time.Since(girata) > 2*time.Second {
+				invii++ // lo spazio non è bastato: serve anche Invio
+				if _, err := io.WriteString(w.in, "\n"); err != nil {
 					return pulisci(b), err
 				}
 				continue
@@ -182,7 +199,11 @@ func (w *Switch) aspetta(max time.Duration) (string, error) {
 				return pulisci(b), nil
 			}
 		case <-fine:
-			return pulisci(b), errors.New("lo switch non ha finito di rispondere in tempo")
+			coda := strings.TrimSpace(string(b[strings.LastIndex(string(b), "\n")+1:]))
+			if coda == "" || len(coda) > 80 || reSegreto.MatchString(coda) {
+				return pulisci(b), errors.New("lo switch non ha finito di rispondere in tempo")
+			}
+			return pulisci(b), fmt.Errorf("lo switch non ha finito di rispondere in tempo, si è fermato a %q", coda)
 		}
 	}
 }

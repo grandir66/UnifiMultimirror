@@ -93,7 +93,7 @@ var (
 	reAddport    = regexp.MustCompile(`^addport\s+(3/\d+)`)
 	reMonitor    = regexp.MustCompile(`^monitor session 1 (destination|source) interface (.+)$`)
 	reStatoEdge  = regexp.MustCompile(`^(0/\d+)\s+(.*)\b(Up|Down)\b(.*)$`)
-	reVelocita   = regexp.MustCompile(`^.*\b(\d+(?:\.\d+)?[GM]) Full\s+(\S+)`)
+	reVelocita   = regexp.MustCompile(`^.*\b(\d+(?:\.\d+)?[GM]?) (?:Full|Half)\s+(\S+)`)
 	reGruppo     = regexp.MustCompile(`^(\d+/\d+)\s+(\S+)\s+\d+\s+(Up|Down)\s+\S+\s+(?:Dynamic|Static)\s*(\S*)`)
 	reIfEnt      = regexp.MustCompile(`(?i)^interface\s+((?:` + nomiLunghi + `)\d+)$`)
 	reVLANEnt    = regexp.MustCompile(`^switchport general allowed vlan add (\S+)\s+(tagged|untagged)$`)
@@ -158,6 +158,18 @@ func (s *Stato) leggiConfigEdge(testo string) {
 	s.Sessione.Sorgenti = ordinate(s.Sessione.Sorgenti)
 }
 
+// velocita scrive allo stesso modo «1000», come fa il 48 PoE, e «1G».
+func velocita(s string) string {
+	n, err := strconv.Atoi(s)
+	switch {
+	case err != nil:
+		return s
+	case n >= 1000:
+		return strconv.FormatFloat(float64(n)/1000, 'f', -1, 64) + "G"
+	}
+	return s + "M"
+}
+
 // leggiStatoEdge interpreta «show interfaces status all».
 func (s *Stato) leggiStatoEdge(testo string) {
 	for _, r := range strings.Split(testo, "\n") {
@@ -171,7 +183,7 @@ func (s *Stato) leggiStatoEdge(testo string) {
 			p.Descrizione = strings.TrimSpace(m[2])
 		}
 		if v := reVelocita.FindStringSubmatch(m[4]); v != nil && p.Accesa {
-			p.Velocita, p.Mezzo = v[1], v[2]
+			p.Velocita, p.Mezzo = velocita(v[1]), v[2]
 		}
 	}
 }
@@ -236,11 +248,8 @@ func (s *Stato) leggiStatoEnterprise(testo string) {
 		}
 		p := s.porta(m[1])
 		p.Mezzo, p.Accesa = m[2], m[5] == "Up"
-		if n, err := strconv.Atoi(m[4]); err == nil && p.Accesa {
-			p.Velocita = strconv.Itoa(n) + "M"
-			if n >= 1000 {
-				p.Velocita = strconv.FormatFloat(float64(n)/1000, 'f', -1, 64) + "G"
-			}
+		if _, err := strconv.Atoi(m[4]); err == nil && p.Accesa {
+			p.Velocita = velocita(m[4])
 		}
 	}
 }

@@ -34,6 +34,7 @@ type Switch struct {
 	Conf       string // running-config al posto di quella di prova
 	Stato      string // idem per lo stato delle porte
 	SenzaCLI   bool   // resta nella shell: nessun comando esiste
+	ProMax     bool   // «enable» non esiste, e per girare pagina serve anche Invio
 }
 
 const provaEdge = `!System Description "USW-Pro-Aggregation, 7.1.26, Linux 4.4.153"
@@ -69,6 +70,7 @@ const statoEdge = `Port  Name  State Mode Status Type Flow
 --------- ---- ---- ---- ---- ---- ----
 0/3   SFP_ 3 - MONITOR   Up    Auto D   10G Full  DAC   Inactive
 0/8   verso Magazzino    Up    10G Full  10G Full  10GBase-SR  Inactive
+0/12  Port 12            Up    Auto      1000 Full  Copper  Inactive
 0/9                      Down  Auto D
 0/31  SFP_ 31            Up    Auto D   25G Full  DAC   Inactive
 `
@@ -210,6 +212,9 @@ func (f *Switch) rispondi(c string) string {
 	if x, ok := strings.CutPrefix(c, "show lldp remote-device detail "); ok {
 		return lldpDettaglio[x]
 	}
+	if f.ProMax && (c == "enable" || c == "terminal length 0") {
+		return "Unknown command"
+	}
 	switch c {
 	case "show lldp remote-device all", "show isdp neighbors detail", "show mac-addr-table":
 		if f.Enterprise {
@@ -330,11 +335,11 @@ func (f *Switch) riga(ch ssh.Channel) {
 		c = strings.TrimSpace(c)
 		switch c {
 		case "cli":
-			if !f.Enterprise && !f.SenzaCLI {
+			if !f.Enterprise && !f.SenzaCLI && !f.ProMax {
 				prompt = "(UBNT) >"
 			}
 		case "enable":
-			if !f.Enterprise && !f.SenzaCLI {
+			if !f.Enterprise && !f.SenzaCLI && !f.ProMax {
 				prompt = "(UBNT) #"
 			}
 		case "configure":
@@ -361,6 +366,9 @@ func (f *Switch) riga(ch ssh.Channel) {
 				fmt.Fprint(ch, avviso)
 				if b, _ := in.ReadByte(); b != ' ' {
 					return
+				}
+				if f.ProMax {
+					in.ReadString('\n')
 				}
 				fmt.Fprint(ch, "\r"+strings.Repeat(" ", len(avviso))+"\r")
 			}

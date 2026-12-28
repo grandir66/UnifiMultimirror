@@ -29,13 +29,17 @@ type Fonte struct {
 	Nome    string `json:"nome"`
 	Trovati int    `json:"trovati"`
 	Letta   bool   `json:"letta"`
-	Nota    string `json:"nota"` // perché non si è letta, o cosa manca
+	Assente bool   `json:"assente"` // lo switch non ha il comando
+	Nota    string `json:"nota"`    // perché non si è letta, o cosa manca
 }
+
+// errAssente: gli switch UniFi, per esempio, non hanno CDP.
+var errAssente = errors.New("lo switch non ha questo comando")
 
 const mac = `(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}`
 
 var (
-	reRifiutato  = regexp.MustCompile(`(?m)^\s*(?:%|\^\s*$)|: not found\s*$`)
+	reRifiutato  = regexp.MustCompile(`(?m)^\s*(?:%|\^\s*$)|: not found\s*$|^Unknown command`)
 	reTratti     = regexp.MustCompile(`^\s*-+(?:\s+-+){2,}\s*$`)
 	reSoloMAC    = regexp.MustCompile(`^` + mac + `$`)
 	reIndirizzo  = regexp.MustCompile(`^\d+\.\d+\.\d+\.\d+$`)
@@ -67,7 +71,7 @@ func (w *Switch) LeggiVicini(s *Stato, mikrotik []Vicino, errMNDP error) {
 		v, err := f.leggi()
 		x := Fonte{Nome: f.nome, Trovati: len(v), Letta: err == nil}
 		if err != nil {
-			x.Nota = err.Error()
+			x.Nota, x.Assente = err.Error(), errors.Is(err, errAssente)
 		} else if f.nome == "MNDP" && len(v) < len(mikrotik) {
 			x.Nota = fmt.Sprintf("%d MikroTik rispondono a questo computer, %d passano da questo switch", len(mikrotik), len(v))
 		}
@@ -124,7 +128,7 @@ func leggibile(s string) string {
 func (w *Switch) chiedi(c string, max time.Duration) (string, error) {
 	r, err := w.comando(c, max)
 	if err == nil && reRifiutato.MatchString(r) {
-		err = errors.New("lo switch non ha questo comando")
+		err = errAssente
 	}
 	if w.traccia != nil {
 		w.traccia(c, r, err)

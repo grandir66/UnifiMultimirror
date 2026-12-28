@@ -4,6 +4,16 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
 
 ## [Non rilasciato]
 
+### Corretto
+- **Primo giro sul 48 PoE vero e sul Pro Max** (0.3.1, 28/12/2026). Velocità e collegamento erano vuoti, perché questo switch
+  scrive «1000 Full» dove l'aggregator scrive «1G Full». I gruppi vuoti non riempiono più la tabella. Le colonne utili a
+  scegliere stanno tutte in una finestra da 1600; in fondo restano collegamento e VLAN con etichetta. CDP è «non previsto»
+  dove lo switch non ha il comando, «non letto» solo se qualcosa va storto. La password si salva anche se poi la lettura
+  non riesce, così non va riscritta a ogni prova.
+- **Pro Max: configurazione ferma alla prima pagina** (0.3.1). Ha una riga di comando diversa dalle altre due: l'app chiede di
+  non dividere in pagine e, se non basta, gira pagina con Invio. Se si ferma ancora, l'errore dice su quale testo. Provato
+  solo con lo switch finto. Il rapporto legge la configurazione per ultima, così un blocco non nasconde le altre risposte.
+
 ### Aggiunto
 - **Chi è collegato a ogni porta** (0.3.0, 28/12/2026): colonne «Collegato a», «Sua porta», «Indirizzo»
   e «Visto con», per scegliere le porte da copiare senza indovinare. LLDP e CDP si leggono dallo switch. MNDP, l'annuncio
