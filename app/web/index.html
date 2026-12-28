@@ -20,7 +20,7 @@ h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 8px}small,.m{color:#465b
 #centro{display:flex;flex-direction:column}
 #porte{flex:1;overflow:auto;min-height:0;border:1px solid #c3d0db;border-radius:6px;margin-top:10px}
 table{border-collapse:collapse;width:100%}th{position:sticky;top:0;background:#14263a;color:#fff;text-align:left;font-size:14px;white-space:nowrap}th,td{padding:5px 6px;border-bottom:1px solid #dbe4eb}td{white-space:nowrap}td.d{white-space:normal;min-width:120px}
-.c{text-align:center}tr.src td{background:#dceef6}tr.dst td{background:#14263a;color:#fff}tr.dst .m{color:#fff}tr.giu td{color:#5d6f7f}
+.c{text-align:center}tr.src td{background:#dceef6}tr.dst td{background:#ffd23f}tr.giu td{color:#5d6f7f}
 .fz{position:sticky;background:#fff;right:0;width:58px;min-width:58px}.fz.p{right:58px;border-left:1px solid #c3d0db}th.fz{background:#14263a;z-index:2}td.v div{max-width:210px;overflow:hidden;text-overflow:ellipsis;min-height:1.25em}
 .nota{border:2px solid #14263a;border-radius:7px;padding:9px 12px;margin-top:10px}.nota.male{background:#fff3c4}
 pre{margin:6px 0 10px;padding:9px 11px;background:#eef3f7;border-radius:6px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto}
@@ -29,6 +29,22 @@ dialog{border:2px solid #14263a;border-radius:10px;padding:20px 22px;width:520px
 dialog label.x{display:grid;grid-template-columns:100px 1fr;align-items:center;margin-top:9px}dialog .f{margin-top:16px;justify-content:flex-end}
 #lavoro{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#14263a;color:#fff;border-radius:8px;padding:11px 20px;font-weight:600}
 .vuoto{margin:auto;text-align:center;max-width:440px;line-height:1.5}
+#schema{display:grid;width:fit-content;max-width:100%;gap:3px;margin-top:10px;overflow-x:auto;background:#eef3f7;border:2px solid #14263a;border-radius:9px;padding:9px 11px}
+.pp{height:auto;min-width:0;padding:0;border:1.5px solid #14263a;border-radius:4px;background:#fff;display:grid;grid-template-rows:18px 18px 17px;overflow:hidden;font-size:12px;font-weight:600;line-height:18px;text-align:center}
+.pp:hover:enabled{background:#fff;outline:3px solid #e0a800}.pp>span{display:block;overflow:hidden;white-space:nowrap}
+.pp .n{font-size:13px;font-weight:700}.pp .n small{font-size:10.5px;color:inherit;font-weight:600;margin-left:2px}
+.pp .v{background:#bfe0ee}.pp .v.lenta{font-size:11px;letter-spacing:-.2px;background:linear-gradient(0deg,#bfe0ee 0 35%,#fff 35%)}.pp .v.forte{background:#6fb7d3}
+.pp .l{line-height:16px;border-top:1px solid #14263a}
+.l0{background:#fff;color:#14263a}.l1{background:#d5dde4;color:#14263a}.l2{background:#a3b3c0;color:#14263a}.l3{background:#56697a;color:#fff}.l4{background:#2c3f52;color:#fff}
+.pp.giu{border:1.5px dashed #8796a5;color:#5d6f7f}.pp.giu .v{background:none}.pp.giu .l{border-top:1px dashed #8796a5}
+.pp.via .v{background:repeating-linear-gradient(45deg,#a3b3c0 0 3px,#fff 3px 7px)}
+.pp.src{border:1.5px solid #14263a;color:#14263a}.pp.src .n{background:#14263a;color:#fff}
+.pp.dst{border:1.5px solid #14263a;color:#14263a;outline:3px solid #14263a;outline-offset:1px}.pp.dst .n,.pp.dst .v{background:#ffd23f;color:#14263a}
+.pp.fuori{opacity:.22}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:7px;font-size:13.5px}
+.lg button{height:26px;padding:0 8px;font-size:13.5px;border-width:1px}.lg button[aria-pressed=true]{outline:3px solid #e0a800}
+.lg .due{display:inline-flex}.lg .due button{border-radius:0;border-width:1.5px;margin-left:-1.5px}.lg .due button[aria-pressed=true]{background:#14263a;color:#fff;outline:0}
+.lg i{display:inline-block;width:20px;height:14px;border-radius:3px;border:1.5px solid #14263a;vertical-align:-2px;margin-right:4px}
 </style></head><body>
 <div id="tutto">
 <section id="sinistra" aria-label="Switch"><h2>Switch</h2><div id="elenco"></div>
@@ -124,9 +140,26 @@ async function applica(m){esito=null;const ind=scelto
 async function semplice(cosa,q,testo){try{return await lavora(testo||"Salvo…",async()=>{const r=await api(cosa,{indirizzo:scelto,...q});await ricarica();return r??true})}catch(er){dialogo("Non riuscito",[e("p",{},er.message)])}}
 
 function disegna(){
- $("#elenco").replaceChildren(...elenco.map(v=>{const[s,t]=condizione(v);return e("button.sw",{"aria-current":String(v.indirizzo==scelto),onclick:()=>{if(occupato)return;scelto=v.indirizzo;esito=null;cerca="";const x=visti[scelto];if(x?.stato){prendi(x.stato.sessione.destinazione?x.stato.sessione:v.mirror);disegna()}else leggi(scelto)}},e("b",{},v.nome),e("small",{},v.indirizzo),e("span",{},s+" "+t))}))
+ $("#elenco").replaceChildren(...elenco.map(v=>{const[s,t]=condizione(v);return e("button.sw",{"aria-current":String(v.indirizzo==scelto),onclick:()=>{if(occupato)return;scelto=v.indirizzo;esito=null;cerca="";fvlan=null;clicca="copia";const x=visti[scelto];if(x?.stato){prendi(x.stato.sessione.destinazione?x.stato.sessione:v.mirror);disegna()}else leggi(scelto)}},e("b",{},v.nome),e("small",{},v.indirizzo),e("span",{},s+" "+t))}))
  for(const b of["#b-aggiungi","#b-esporta","#b-importa"])$(b).disabled=occupato||b=="#b-esporta"&&!elenco.length
  $("#file").disabled=false;centro();destra()}
+
+// Lo schema dello switch: dispari sopra e pari sotto, come sul frontale; le porte in fibra a destra.
+let clicca="copia",fvlan=null
+const RAME={52:48,50:48,32:28,28:24,26:24,18:16,10:8}
+function schema(s,chi,vicini,cambia){
+ const gr=new Set((s.gruppi||[]).map(g=>g.id)),di=p=>gr.has(p.gruppo)?p.gruppo:p.id,P=s.porte.map((p,i)=>({p,n:p.numero||+p.id.split("/")[1]||i+1})),rame=RAME[P.length]||P.length,due=P.length>=16
+ const V=[...new Set(s.porte.map(p=>p.vlan))].sort((a,b)=>a-b),quante=v=>s.porte.filter(p=>p.vlan==v).length,per=[...V].sort((a,b)=>quante(b)-quante(a)||a-b),tono=v=>"l"+Math.min(4,per.indexOf(v))
+ const col=[],posti=[];let c=0;for(const{p,n}of P){if(!due||n%2){if(n==rame+1)col.push("16px"),c++;else if(n>1&&n<=rame&&(n-1)%12==0)col.push("6px"),c++;col.push(n>rame?"minmax(44px,56px)":"minmax(30px,46px)");c++}posti.push([c,due&&n%2==0?2:1])}
+ const tasti=P.map(({p,n},i)=>{const d=sel.destinazione==p.id,a=!d&&(sel.sorgenti.has(p.id)||sel.sorgenti.has(di(p))),t=[(p.id.includes("/")?"":n+" · ")+p.id,p.descrizione,p.spenta?"disattivata":p.accesa?"accesa, "+p.velocita:"spenta","VLAN "+p.vlan+(p.tagged?.length?", con etichetta "+intervalli(p.tagged):""),p.gruppo&&"gruppo "+p.gruppo,...(vicini[p.id]||[]).slice(0,4).map(y=>"→ "+chi(y)+(y.sua_porta?", porta "+y.sua_porta:"")),d?"Riceve la copia":a?"Copiata":""].filter(Boolean).join("\n")
+  return e("button.pp"+(d?".dst":a?".src":"")+(p.accesa?"":".giu")+(p.spenta?".via":"")+(fvlan!=null&&p.vlan!=fvlan?".fuori":""),{title:t,"aria-label":t.replaceAll("\n",", "),"aria-pressed":String(d||a),style:`grid-column:${posti[i][0]};grid-row:${posti[i][1]}`,onclick:()=>{
+    if(clicca=="riceve"){sel.destinazione=p.id;sel.sorgenti.delete(p.id);clicca="copia"}else if(!d){const x=di(p);sel.sorgenti.has(x)?sel.sorgenti.delete(x):sel.sorgenti.add(x)}cambia()}},
+   e("span.n",{},(d?"▶":"")+n,p.gruppo?e("small",{},p.gruppo):null),e("span.v"+(!p.accesa?"":/^\d+M$/.test(p.velocita)?".lenta":p.velocita=="1G"?"":".forte"),{},p.velocita||" "),e("span.l."+tono(p.vlan),{},String(p.vlan)))})
+ const modo=(k,t)=>e("button",{"aria-pressed":String(clicca==k),onclick:()=>{clicca=k;cambia()}},t)
+ return[e("div",{id:"schema",role:"group","aria-label":"Porte dello switch",style:"grid-template-columns:"+col.join(" ")},tasti),
+  e("div.lg",{},e("span",{},"Il clic su una porta: ",e("span.due",{style:"margin-left:4px"},modo("copia","Copia"),modo("riceve","Riceve"))),
+   e("span",{style:"display:flex;gap:5px;align-items:center;flex-wrap:wrap"},"VLAN",...V.map(v=>e("button."+tono(v),{"aria-pressed":String(fvlan==v),title:"Mostra solo le porte con VLAN "+v,onclick:()=>{fvlan=fvlan==v?null:v;cambia()}},v+": "+quante(v)))),
+   e("span",{style:"margin-left:auto"},e("i",{style:"background:linear-gradient(#14263a 55%,#bfe0ee 55%)"}),"Copiata"),e("span",{},e("i",{style:"background:#ffd23f;outline:2px solid #14263a;outline-offset:1px"}),"Riceve"),e("span",{},e("i",{style:"border-style:dashed;border-color:#8796a5"}),"Spenta"))]}
 
 function centro(){const c=$("#centro"),v=voce(),x=visti[scelto],alto=$("#porte")?.scrollTop||0
  if(!v){c.replaceChildren(e("div.vuoto",{},e("h1",{},elenco.length?"Scegli uno switch":"Nessuno switch in elenco"),e("p",{},elenco.length?"Quando lo scegli, il programma si collega e ne legge le porte. Non scrive niente finché non premi «Applica allo switch».":"Aggiungi il primo: servono l'indirizzo e la password SSH degli apparati.")));return}
@@ -143,14 +176,16 @@ function centro(){const c=$("#centro"),v=voce(),x=visti[scelto],alto=$("#porte")
  const cella=(p,f,altri)=>{const t=vicini[p.id]||[];return e("td.v",{},t.slice(0,t.length>4?3:4).map(y=>e("div",{title:[chi(y),y.modello,y.indirizzo,y.mac,y.da[0]=="MNDP"&&"L'annuncio MNDP attraversa gli switch: può essercene un altro in mezzo."].filter(Boolean).join("\n")},f(y))),t.length>4?e("div.m",{title:t.slice(3).map(chi).join("\n")},altri?"e altri "+(t.length-3):""):null)}
  const visto=y=>y.da.join(", ")
  const fonti=(s.fonti||[]).map(f=>e("small",{title:f.nota||"",style:"white-space:nowrap"},f.letta?f.nome+": "+f.trovati:f.assente?f.nome+": non previsto":"▲ "+f.nome+": non letto"))
- const tb=e("tbody"),cambia=()=>{esito=null;righe();destra()}
+ if(!s.porte.some(p=>p.vlan==fvlan))fvlan=null
+ const quadro=e("div"),tb=e("tbody"),cambia=()=>{esito=null;righe();destra()}
  function righe(){const q=cerca.toLowerCase(),tutte=[...s.porte,...(s.gruppi||[]).filter(g=>g.membri?.length||g.acceso||sel.sorgenti.has(g.id)).map(g=>({id:g.id,descrizione:"Gruppo "+g.nome+(g.membri?.length?": "+g.membri.join(", "):", vuoto"),accesa:g.acceso,eGruppo:true}))]
-  tb.replaceChildren(...tutte.filter(p=>cerco(p).includes(q)).map(p=>{const d=sel.destinazione==p.id,a=sel.sorgenti.has(p.id)
+  quadro.replaceChildren(...schema(s,chi,vicini,cambia))
+  tb.replaceChildren(...tutte.filter(p=>cerco(p).includes(q)&&(fvlan==null||p.vlan==fvlan)).map(p=>{const d=sel.destinazione==p.id,a=sel.sorgenti.has(p.id)
    return e("tr"+(d?".dst":a?".src":p.accesa?"":".giu"),{},e("td",{},e("b",{},p.numero||p.id),p.numero?" "+p.id:""),e("td.d",{},p.descrizione||""),cella(p,y=>chi(y)+(y.da[0]=="MNDP"?" (non diretto?)":""),true),cella(p,y=>y.sua_porta),e("td",{},p.spenta?"✕ Disattivata":p.accesa?"● Accesa":"○ Spenta"),e("td",{},p.velocita||""),e("td",{},p.eGruppo?"":String(p.vlan)),e("td",{},p.gruppo||""),cella(p,y=>y.indirizzo),cella(p,visto),e("td",{},p.mezzo||""),e("td",{},p.tagged?.length?intervalli(p.tagged):""),
     e("td.c.fz.p",{},d?"":e("input",{type:"checkbox",checked:a,"aria-label":"Copia "+p.id,onchange:x=>{x.target.checked?sel.sorgenti.add(p.id):sel.sorgenti.delete(p.id);cambia()}})),
     e("td.c.fz",{},p.eGruppo?"":e("input",{type:"radio",name:"riceve",checked:d,"aria-label":"Riceve "+p.id,onchange:()=>{sel.destinazione=p.id;sel.sorgenti.delete(p.id);cambia()}})))}))}
  righe()
- c.replaceChildren(...[testa,nota,e("div.f",{style:"margin-top:10px"},cc,e("button",{title:"Le porte di un gruppo si copiano una volta sola, col gruppo",onclick:()=>{sel.sorgenti=new Set(accese.filter(p=>p!=sel.destinazione));cambia()}},"Copia tutte le accese"),e("button",{onclick:()=>{prendi();cambia()}},"Svuota"),...fonti),
+ c.replaceChildren(...[testa,nota,quadro,e("div.f",{style:"margin-top:10px"},cc,e("button",{title:"Le porte di un gruppo si copiano una volta sola, col gruppo",onclick:()=>{sel.sorgenti=new Set(accese.filter(p=>p!=sel.destinazione));cambia()}},"Copia tutte le accese"),e("button",{onclick:()=>{prendi();cambia()}},"Svuota"),...fonti),
   e("div",{id:"porte"},e("table",{},e("thead",{},e("tr",{},...["Porta","Descrizione","Collegato a","Sua porta","Stato","Velocità","VLAN","Gruppo","Indirizzo","Visto con","Collegamento","VLAN con etichetta"].map(t=>e("th",{},t)),e("th.c.fz.p",{},"Copia"),e("th.c.fz",{},"Riceve"))),tb))].filter(Boolean))
  c.lastChild.scrollTop=alto}
 function intervalli(v){const r=[];for(const n of v){const u=r[r.length-1];u&&u[1]==n-1?u[1]=n:r.push([n,n])}return r.map(([a,b])=>a==b?a:a+"-"+b).join(", ")}

@@ -14,6 +14,9 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
   non dividere in pagine. Se si ferma ancora, l'errore dice su quale testo. Il rapporto legge la configurazione per ultima, così un blocco non nasconde le altre risposte.
 
 ### Aggiunto
+- **Schema dello switch** (0.5.0, 28/12/2026). Sopra la tabella, le porte come sul frontale con
+  numero, velocità e VLAN principale. Un clic sceglie chi si copia o chi riceve; per una porta in un gruppo sceglie il gruppo. I tasti
+  delle VLAN filtrano schema e tabella. La porta che riceve ora è gialla anche in tabella, per avere un segno solo.
 - **Pro Max** (0.4.0, 28/12/2026): terzo dialetto, dal primo rapporto vero. Ha comandi, nomi di porta e tabelle diversi dagli altri
   due, quindi prima non si riconosceva nessuna porta. Accanto al nome c'è il numero scritto sullo switch (33 è `tw1`). Le
   porte di un gruppo si copiano una per una. La scrittura è presa dai manuali della stessa famiglia e resta «mai provata»:
