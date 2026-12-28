@@ -10,7 +10,7 @@ import (
 )
 
 // provati sono i modelli su cui «Applica» è riuscito su uno switch vero, col traffico visto arrivare.
-var provati = []string{"USW-Pro-Aggregation"}
+var provati = []string{"USW-Pro-Aggregation", "USW-Pro-48-PoE"}
 
 // ErrModello: su questo modello non si è mai scritto. Un modello sconosciuto viene letto come EdgeSwitch,
 // quindi la prima scrittura la conferma una persona.

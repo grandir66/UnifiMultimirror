@@ -14,6 +14,8 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/).
   non dividere in pagine. Se si ferma ancora, l'errore dice su quale testo. Il rapporto legge la configurazione per ultima, così un blocco non nasconde le altre risposte.
 
 ### Aggiunto
+- **USW-Pro-48-PoE tra i modelli provati** (0.5.1, 28/12/2026): il primo «Applica» non chiede più conferma, perché il traffico è stato
+  visto arrivare sull'apparato collegato alla porta di destinazione.
 - **Schema dello switch** (0.5.0, 28/12/2026). Sopra la tabella, le porte come sul frontale con
   numero, velocità e VLAN principale. Un clic sceglie chi si copia o chi riceve; per una porta in un gruppo sceglie il gruppo. I tasti
   delle VLAN filtrano schema e tabella. La porta che riceve ora è gialla anche in tabella, per avere un segno solo.
