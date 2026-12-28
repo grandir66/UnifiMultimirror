@@ -42,10 +42,10 @@ Esce con 0 se il mirror è a posto o è stato rimesso, con 1 se qualcosa non va,
 
 ## Switch
 
-| | EdgeSwitch (USW-Pro-Aggregation) | USW Enterprise |
-|---|---|---|
-| Porte | `0/1`, gruppi `3/1` | `tw1`, `te1` |
-| Provata | su uno vero, firmware 7.1.26 | con uno switch finto |
+| | EdgeSwitch (USW-Pro-Aggregation, USW-Pro-48-PoE) | USW Enterprise | USW Pro Max |
+|---|---|---|---|
+| Porte | `0/1`, gruppi `3/1` | `tw1`, `te1` | `gi1`, `tw1`, `te1` |
+| Provata | su due veri, firmware 7.1.26 e 7.6.11 | con uno switch finto | lettura su uno vero (7.6.11), scrittura solo con uno finto |
 
 L'app riconosce il tipo da sola. Su un EdgeSwitch manda:
 
@@ -59,6 +59,14 @@ monitor session 1 mode
 
 Sugli Enterprise la destinazione è in modalità `network`: la porta riceve la copia e continua a passare il traffico
 normale, così l'apparato collegato resta raggiungibile.
+
+Sui Pro Max la porta di destinazione riceve solo la copia, le porte di un gruppo si scelgono una per una e il comando è uno:
+
+```
+no mirror session 1
+mirror session 1 destination interface te3
+mirror session 1 source interfaces gi1-9,tw3 both
+```
 
 ## Com'è fatta
 
